@@ -1,0 +1,17 @@
+{
+  "name": "عطور الجبالي للجملة",
+  "short_name": "الجبالي جملة",
+  "description": "عطور الجبالي للجملة — اسم يعني الثقة",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "ar",
+  "dir": "rtl",
+  "background_color": "#050f2e",
+  "theme_color": "#050f2e",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

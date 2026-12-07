@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>لوحة التحكم — الجبالي للجملة</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#050f2e;--navy2:#0a1f55;--gold:#e8c765;--ivory:#f7efd8;--mute:#cfc6a6;--line:rgba(232,199,101,.45)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#03091c;color:var(--ivory);font-family:"Tajawal",system-ui,sans-serif;direction:rtl;line-height:1.5;padding-bottom:90px}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+header{position:sticky;top:0;z-index:20;background:rgba(5,15,46,.96);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 8px}
+header h1{margin:0;font-family:"Tajawal",sans-serif;font-size:22px;color:var(--gold)}
+#status{font-size:13px;color:var(--mute);min-height:20px}
+nav.tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px}
+nav.tabs button{flex:none;border:1px solid var(--line);background:transparent;border-radius:18px;padding:6px 14px;color:var(--ivory)}
+nav.tabs button.on{background:var(--gold);color:#1a1200;border-color:var(--gold);font-weight:700}
+main{max-width:720px;margin:0 auto;padding:12px 14px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+input[type=text],input[type=search],input[type=number],input[type=password],select,textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:#071441;padding:10px 12px;outline:none}
+.bar input,.bar select{flex:1;min-width:130px;width:auto}
+.btn{border:1px solid var(--gold);background:transparent;color:var(--gold);border-radius:10px;padding:10px 16px}
+.btn.fill{background:linear-gradient(180deg,#f3d880,#c9972f);color:#231700;border-color:transparent;font-weight:700}
+.btn.red{color:#ff9d8f;border-color:rgba(255,157,143,.6)}
+.arow{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid rgba(232,199,101,.28);border-radius:10px;margin-bottom:8px;background:#071441;width:100%;text-align:right}
+.arow img{width:54px;height:54px;border-radius:8px;object-fit:cover;flex:none}
+.arow .m{flex:1;min-width:0}
+.arow .m b{font-family:"Tajawal",sans-serif;font-size:19px;color:var(--gold)}
+.arow .m small{display:block;color:var(--mute);font-size:12px}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:12px;margin-left:4px;color:var(--mute)}
+.tag.g{color:var(--gold)}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:#071441}
+.card h3{margin:0 0 8px;font-size:17px;color:var(--gold)}
+.card p{margin:4px 0 10px;color:var(--mute);font-size:14px}
+label.f{display:block;margin-top:10px}
+label.f>span{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.ck{display:flex;align-items:center;gap:8px;margin-top:10px}
+.ck input{width:20px;height:20px;accent-color:#e8c765}
+.srow{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:center;margin-top:8px}
+.srow label{display:flex;align-items:center;gap:8px}
+.srow input[type=checkbox]{width:20px;height:20px;accent-color:#e8c765}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:40;display:none}
+#scrim.on{display:block}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-width:600px;margin:0 auto;max-height:92dvh;overflow:auto;background:linear-gradient(#0a1f55,#050f2e);border-top:1px solid var(--gold);border-radius:18px 18px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 18px);z-index:50;transform:translateY(106%);transition:transform .3s}
+#sheet.on{transform:none}
+#sheet h2{margin:0 0 6px;font-family:"Tajawal",sans-serif;color:var(--gold);font-size:22px}
+#sheet .thumb{width:120px;height:120px;border-radius:10px;object-fit:cover;border:1px solid var(--gold);display:block;margin:6px auto}
+#savebar{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 10px);background:rgba(5,15,46,.96);border-top:1px solid var(--line);display:flex;gap:10px;justify-content:center}
+#savebar .btn{flex:1;max-width:340px}
+#savebar .btn[disabled]{opacity:.45}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--gold);color:#1a1200;padding:10px 18px;border-radius:20px;font-weight:700;z-index:90;display:none;max-width:90vw;text-align:center}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pgrid label small{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);margin-bottom:3px}.pgrid label small input{width:18px;height:18px;margin:0;accent-color:#e8c765}
+body:not(.in) header,body:not(.in) main,body:not(.in) #savebar,body:not(.in) #sheet,body:not(.in) #scrim{display:none!important}
+#login{display:none;min-height:100dvh;place-items:center;padding:20px}
+body:not(.in) #login{display:grid}
+.lbox{width:100%;max-width:360px;border:1px solid var(--line);border-radius:14px;padding:22px;background:#071441;text-align:center}
+.lbox h2{margin:0 0 6px;font-family:"Tajawal",sans-serif;color:var(--gold);font-size:26px}
+#lerr{color:#ff9d8f;min-height:22px;margin-top:10px;font-size:14px}
+.note{font-size:13px;color:var(--mute);line-height:1.8}
+</style>
+</head>
+<body>
+<div id="login"><div class="lbox"><h2>لوحة التحكم</h2><p style="color:var(--mute);margin:0 0 14px">اكتب كلمة السر للدخول</p><input type="password" id="pw" autocomplete="current-password" placeholder="كلمة السر"><button class="btn fill" id="loginBtn" style="width:100%;margin-top:12px">دخول</button><div id="lerr"></div></div></div>
+<header>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h1>لوحة التحكم — الجبالي للجملة</h1><button class="btn" id="logoutBtn" style="padding:6px 14px">خروج</button></div>
+  <div id="status"></div>
+  <nav class="tabs" id="tabs">
+    <button data-t="products" class="on">العطور</button>
+    <button data-t="offers">العروض</button>
+    <button data-t="sizes">الأحجام والأسعار</button>
+    <button data-t="bulk">تصنيف جماعي</button>
+  </nav>
+</header>
+<main>
+  <section id="t-products"></section>
+  <section id="t-offers" hidden></section>
+  <section id="t-sizes" hidden></section>
+  <section id="t-bulk" hidden></section>
+</main>
+<div id="savebar"><button class="btn fill" id="saveBtn" disabled>حفظ ونشر التغييرات</button></div>
+<div id="scrim"></div>
+<section id="sheet"></section>
+<div id="toast"></div>
+<script src="admin-config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
