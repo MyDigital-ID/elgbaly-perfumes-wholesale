@@ -2420,6 +2420,68 @@
    "best": false,
    "hidden": false,
    "over": {}
+  },
+  {
+   "id": 234,
+   "name": "سترونجر ويز يو إنتينسلي",
+   "img": "assets/uploads/p-234-mxet1a9r.jpg",
+   "cat": "oriental",
+   "gender": "men",
+   "best": false,
+   "hidden": false,
+   "over": {
+    "30": {
+     "price": {
+      "original": 4500,
+      "outlet": 1500,
+      "copy": 700,
+      "std": 250
+     },
+     "q": {
+      "original": false,
+      "outlet": false,
+      "copy": false
+     }
+    },
+    "50": {
+     "q": {
+      "original": false,
+      "outlet": false,
+      "copy": false
+     },
+     "price": {
+      "std": 350
+     }
+    },
+    "75": {
+     "q": {
+      "original": false,
+      "copy": false,
+      "outlet": false
+     },
+     "price": {
+      "std": 450
+     }
+    },
+    "100": {
+     "price": {
+      "original": 4500,
+      "outlet": 1500,
+      "copy": 750,
+      "std": 600
+     }
+    },
+    "125": {
+     "on": false
+    },
+    "150": {
+     "on": false
+    },
+    "200": {
+     "on": false
+    }
+   },
+   "notes": "يغلب على العطر الطابع السكري الدافئ الناتج عن التوفي والفانيليا مع لمسة حارة من القرفة، وتكسره نوتة الجلد المدبوغ والأخشاب العنبرية في القاعدة لمنحه عمقاً"
   }
  ],
  "offers": [
