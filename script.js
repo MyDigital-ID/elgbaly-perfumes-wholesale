@@ -76,7 +76,7 @@ function minPrice(p, k, sec) {
   const v = keys.flatMap(x => sizesOf(p, x, sec).map(s => s.price)).filter(x => x != null);
   return v.length ? Math.min(...v) : null;
 }
-const notesHtml = p => (p.notes && String(p.notes).trim() && p.notesShow !== false) ? `<div class="notes"><b>النوتات العطرية</b><p>${esc(String(p.notes).trim()).replace(/\n/g, '<br>')}</p></div>` : '';
+const notesHtml = p => (p.notes && String(p.notes).trim() && p.notesShow !== false) ? `<div class="notes"><b>تفاصيل</b><p>${esc(String(p.notes).trim()).replace(/\n/g, '<br>')}</p></div>` : '';
 const dispName = p => /^\d+$/.test(String(p.name)) ? 'عطر رقم ' + p.name : p.name;
 
 async function load() {
