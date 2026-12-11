@@ -30,6 +30,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('jb_theme');if(t==='light'){document.documentElement.setAttribute('data-theme','light');}}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -38,10 +39,6 @@
 <!-- الافتتاحية -->
 <div id="splash">
   <video id="sv" src="assets/video/splash.mp4" poster="assets/images/ui/splash-poster.jpg" muted playsinline autoplay preload="auto"></video>
-  <button id="snd" class="ib" aria-label="تشغيل الصوت">
-    <svg id="sndOff" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
-    <svg id="sndOn" hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
-  </button>
 </div>
 
 <!-- الشريط العلوي -->
@@ -66,7 +63,7 @@
 <main id="app">
   <!-- الرئيسية -->
   <div id="v-home" class="view">
-    <div class="hero"><img src="assets/images/ui/banner.jpg" alt="عطور الجبالي للجملة"></div>
+    <div class="hero"><img class="b-dark" src="assets/images/ui/banner.jpg" alt="عطور الجبالي للجملة"><img class="b-light" style="display:none" src="assets/images/ui/banner-light.jpg" alt="" aria-hidden="true"><div class="theme" role="group" aria-label="الخلفية"><button type="button" data-th="dark">غامق</button><button type="button" data-th="light">فاتح</button></div></div>
     <div class="search">
       <input id="q" type="search" placeholder="ابحث باسم العطر أو رقمه" enterkeyhint="search" autocomplete="off">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -74,7 +71,7 @@
     <div id="searchRes" hidden></div>
     <div id="homeBlocks">
       <section class="sec" id="bestSec"><h2>الأكثر مبيعاً</h2><div id="cfBest" class="cf"></div></section>
-      <div class="tiers" aria-label="الجودات المتاحة"><span>أوريجينال</span><i></i><span>أوتلت</span><i></i><span>ماستر بوكس</span></div>
+      <div class="tiers" id="tiersStrip" aria-label="الجودات المتاحة"></div>
       <section class="sec"><div class="frames" id="catFrames"></div></section>
       <section class="sec" id="offSec"><h2>العروض والخصومات</h2><div id="cfOff" class="cf cf-off"></div></section>
       <footer class="foot">
@@ -89,22 +86,28 @@
     </div>
   </div>
 
-  <!-- الأقسام الفرعية -->
+  <!-- صفحة القسم: أيقونات الجودات (رجال/نساء) أو العطور مباشرة -->
   <div id="v-cat" class="view" hidden>
-    <div class="vhead"><h1 id="catTitle"></h1></div>
-    <div class="frames" id="genFrames"></div>
+    <div class="shdr" id="catHdr" hidden></div>
+    <div class="vhead"><h1 id="catTitle"></h1><div class="theme" role="group" aria-label="الخلفية"><button type="button" data-th="dark">غامق</button><button type="button" data-th="light">فاتح</button></div></div>
+    <div class="search sx">
+      <input id="qc" type="search" placeholder="ابحث داخل هذا القسم" enterkeyhint="search" autocomplete="off">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    </div>
+    <div class="sres" id="catRes" hidden></div>
+    <div id="catBlocks"><div class="tierbtns" id="tierBtns"></div><div id="catGrid" class="grid"></div></div>
   </div>
 
-  <!-- الجودات -->
-  <div id="v-q" class="view" hidden>
-    <div class="vhead"><h1 id="qTitle"></h1></div>
-    <div class="frames" id="qFrames"></div>
-  </div>
-
-  <!-- قائمة العطور -->
+  <!-- قائمة العطور داخل جودة معينة -->
   <div id="v-list" class="view" hidden>
-    <div class="vhead"><h1 id="listTitle"></h1></div>
-    <div id="listGrid" class="grid"></div>
+    <div class="shdr" id="listHdr" hidden></div>
+    <div class="vhead"><h1 id="listTitle"></h1><div class="theme" role="group" aria-label="الخلفية"><button type="button" data-th="dark">غامق</button><button type="button" data-th="light">فاتح</button></div></div>
+    <div class="search sx">
+      <input id="ql" type="search" placeholder="ابحث داخل هذا القسم" enterkeyhint="search" autocomplete="off">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    </div>
+    <div class="sres" id="listRes" hidden></div>
+    <div id="listBlocks"><div id="listGrid" class="grid"></div></div>
   </div>
 </main>
 
@@ -115,10 +118,7 @@
   <div class="side-h"><img src="assets/icons/icon-192.png" alt=""><div><b>عطور الجبالي</b><small>قسم الجملة</small></div></div>
   <nav>
     <a href="#" data-nav>الرئيسية</a>
-    <a href="#c/oriental" data-nav>عطور شرقية</a>
-    <a href="#c/western" data-nav>عطور غربية</a>
-    <a href="#c/bodysplash" data-nav>بادي سبلاش</a>
-    <a href="#c/blends" data-nav>تركيبات عطرية</a>
+    <span id="sideSecs"></span>
     <a href="#offSec" id="goOff">العروض والخصومات</a>
     <hr>
     <a id="lnkCall" href="#">اتصال بالمحل</a>
@@ -143,6 +143,7 @@
 
 <div id="toast" role="status"></div>
 
+<script src="data.js"></script>
 <script src="loader.js"></script>
 <script src="script.js"></script>
 <script src="install.js"></script>

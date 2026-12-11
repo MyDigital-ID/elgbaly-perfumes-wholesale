@@ -1,5 +1,5 @@
-const V = 'jabali-wholesale-v5';
-const SHELL = ['loader.js', 'install.js', './', 'index.html', 'style.css', 'script.js', 'manifest.json', 'assets/icons/icon-192.png', 'assets/apple-touch-icon.png', 'assets/images/ui/banner.jpg', 'assets/images/ui/bg.jpg', 'assets/images/ui/splash-poster.jpg', 'site-data.json'];
+const V = 'jabali-wholesale-v6';
+const SHELL = ['loader.js', 'install.js', 'data.js', './', 'index.html', 'style.css', 'script.js', 'manifest.json', 'assets/icons/icon-192.png', 'assets/apple-touch-icon.png', 'assets/images/ui/banner.jpg', 'assets/images/ui/bg.jpg', 'assets/images/ui/bg-light.jpg', 'assets/images/ui/banner-light.jpg', 'assets/images/ui/splash-poster.jpg', 'site-data.json'];
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
@@ -8,7 +8,7 @@ self.addEventListener('install', e => {
     try { const r = await fetch('assets/video/splash.mp4'); if (r.ok) await c.put('assets/video/splash.mp4', r); } catch (_) {}
     try {
       const db = await (await fetch('site-data.json', { cache: 'no-cache' })).json();
-      const imgs = [...db.products.map(p => p.img), ...(db.offers || []).map(o => o.img), ...Object.values(db.settings.catImages || {})];
+      const imgs = [...db.products.map(p => p.img), ...(db.offers || []).map(o => o.img), ...((db.settings.sections || []).flatMap(s => [s.img, s.hdr])), ...Object.values(db.settings.catImages || {})].filter(Boolean);
       await Promise.allSettled([...new Set(imgs)].map(u => c.add(u)));
     } catch (_) {}
     self.skipWaiting();
