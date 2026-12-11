@@ -3253,15 +3253,17 @@
   },
   {
    "id": 237,
-   "name": "منتج ١",
-   "img": "assets/images/ui/placeholder.jpg",
+   "name": "ماكينة حلاقة ذقن رجالي كيمي",
+   "img": "assets/uploads/p-237-mxj0evo1.jpg",
    "sec": "devices",
    "tier": null,
    "best": false,
    "hidden": false,
    "over": {},
    "cat": null,
-   "gender": null
+   "gender": null,
+   "price": 400,
+   "notes": "قص و تنعيم شعر الذقن"
   },
   {
    "id": 238,
