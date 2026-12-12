@@ -261,10 +261,20 @@ html[data-theme="light"] .tbtn{background:linear-gradient(180deg,#7fd0fa 0%,#3aa
 .hero{padding-top:calc(env(safe-area-inset-top,0px) + 62px)}
 
 /* النوتات العطرية */
-.notes{margin:10px 2px 2px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(5,15,46,.55)}
+.notes{margin:10px 2px 2px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .notes b{display:block;font-family:var(--kufi);font-size:15px;color:var(--gold);margin-bottom:4px}
 .notes p{margin:0;font-size:14.5px;line-height:1.8;color:var(--ivory)}
 
 
 /* مفتاح غامق/فاتح على بانر الجملة: أسفل كلمة «عطور» */
 .hero .theme{top:calc(env(safe-area-inset-top,0px) + 62px + 42.07vw*.62);bottom:auto}
+
+/* ===== تحسينات: القائمة الجانبية + وضوح الخطوط في الوضع الفاتح ===== */
+#sideSecs{display:contents}
+#side nav a{font-size:18px;font-weight:600;line-height:1.55}
+.side-h{position:relative;padding-left:62px}
+html[data-theme="light"]{--ivory:#000;--mute:#1b1b1b;--gold:#6a4200;--gold-d:#4a2d00}
+html[data-theme="light"] .foot{background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:18px;margin:12px 14px calc(env(safe-area-inset-bottom,0px) + 22px);padding:20px 16px 18px;color:#000}
+html[data-theme="light"] .foot span,html[data-theme="light"] .rights span{color:#000}
+html[data-theme="light"] .rights{border-top-color:rgba(106,66,0,.35)}
+html[data-theme="light"] .fp{color:#6a4200;border-color:#6a4200;background:rgba(106,66,0,.08)}
