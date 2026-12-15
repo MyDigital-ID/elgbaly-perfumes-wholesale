@@ -63,22 +63,24 @@
 <main id="app">
   <!-- الرئيسية -->
   <div id="v-home" class="view">
-    <div class="hero"><img class="b-dark" src="assets/images/ui/banner.jpg" alt="عطور الجبالي للجملة"><img class="b-light" style="display:none" src="assets/images/ui/banner-light.jpg" alt="" aria-hidden="true"><div class="theme" role="group" aria-label="الخلفية"><button type="button" data-th="dark">غامق</button><button type="button" data-th="light">فاتح</button></div></div>
+    <div class="hero"><img class="b-dark" src="assets/images/ui/banner.jpg" alt="عطور الجبالي للجملة"><img class="b-light" style="display:none" src="assets/images/ui/banner-light.jpg" alt="" aria-hidden="true"><div class="theme" role="group" aria-label="الخلفية"><button type="button" data-th="dark" data-t="theme.dark">غامق</button><button type="button" data-th="light" data-t="theme.light">فاتح</button></div></div>
+    <p class="welcome" data-t="home.welcome" hidden></p>
     <div class="search">
-      <input id="q" type="search" placeholder="ابحث باسم العطر أو رقمه" enterkeyhint="search" autocomplete="off">
+      <input id="q" type="search" data-tp="home.search" placeholder="ابحث باسم العطر أو رقمه" enterkeyhint="search" autocomplete="off">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     </div>
+    <div class="fbar" id="fbHome" hidden></div>
     <div id="searchRes" hidden></div>
     <div id="homeBlocks">
-      <section class="sec" id="bestSec"><h2>الأكثر مبيعاً</h2><div id="cfBest" class="cf"></div></section>
+      <section class="sec" id="bestSec"><h2 data-t="home.best">الأكثر مبيعاً</h2><div id="cfBest" class="cf"></div></section>
       <div class="tiers" id="tiersStrip" aria-label="الجودات المتاحة"></div>
       <section class="sec"><div class="frames" id="catFrames"></div></section>
-      <section class="sec" id="offSec"><h2>العروض والخصومات</h2><div id="cfOff" class="cf cf-off"></div></section>
+      <section class="sec" id="offSec"><h2 data-t="home.offers">العروض والخصومات</h2><div id="cfOff" class="cf cf-off"></div></section>
       <footer class="foot">
-        <b>عطور الجبالي للجملة</b>
-        <span>اسم يعني الثقة</span>
+        <b data-t="foot.brand">عطور الجبالي للجملة</b>
+        <span data-t="foot.tag">اسم يعني الثقة</span>
         <span id="footAddr"></span>
-        <div class="rights"><span>جميع الحقوق محفوظة</span>
+        <div class="rights"><span data-t="foot.rights">جميع الحقوق محفوظة</span>
           <a class="fp" href="https://MyDigital-ID.github.io" target="_blank" rel="noopener" aria-label="MyDigital-ID">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
           </a></div>
@@ -89,11 +91,13 @@
   <!-- صفحة القسم: أيقونات الجودات (رجال/نساء) أو العطور مباشرة -->
   <div id="v-cat" class="view" hidden>
     <div class="shdr" id="catHdr" hidden></div>
-    <div class="vhead"><h1 id="catTitle"></h1><div class="theme" role="group" aria-label="الخلفية"><button type="button" data-th="dark">غامق</button><button type="button" data-th="light">فاتح</button></div></div>
+    <div class="vhead"><h1 id="catTitle"></h1><div class="theme" role="group" aria-label="الخلفية"><button type="button" data-th="dark" data-t="theme.dark">غامق</button><button type="button" data-th="light" data-t="theme.light">فاتح</button></div></div>
+    <p class="snote" id="catNote" hidden></p>
     <div class="search sx">
-      <input id="qc" type="search" placeholder="ابحث داخل هذا القسم" enterkeyhint="search" autocomplete="off">
+      <input id="qc" type="search" data-tp="sec.search" placeholder="ابحث داخل هذا القسم" enterkeyhint="search" autocomplete="off">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     </div>
+    <div class="fbar" id="fbCat" hidden></div>
     <div class="sres" id="catRes" hidden></div>
     <div id="catBlocks"><div class="tierbtns" id="tierBtns"></div><div id="catGrid" class="grid"></div></div>
   </div>
@@ -101,11 +105,13 @@
   <!-- قائمة العطور داخل جودة معينة -->
   <div id="v-list" class="view" hidden>
     <div class="shdr" id="listHdr" hidden></div>
-    <div class="vhead"><h1 id="listTitle"></h1><div class="theme" role="group" aria-label="الخلفية"><button type="button" data-th="dark">غامق</button><button type="button" data-th="light">فاتح</button></div></div>
+    <div class="vhead"><h1 id="listTitle"></h1><div class="theme" role="group" aria-label="الخلفية"><button type="button" data-th="dark" data-t="theme.dark">غامق</button><button type="button" data-th="light" data-t="theme.light">فاتح</button></div></div>
+    <p class="snote" id="listNote" hidden></p>
     <div class="search sx">
-      <input id="ql" type="search" placeholder="ابحث داخل هذا القسم" enterkeyhint="search" autocomplete="off">
+      <input id="ql" type="search" data-tp="sec.search" placeholder="ابحث داخل هذا القسم" enterkeyhint="search" autocomplete="off">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     </div>
+    <div class="fbar" id="fbList" hidden></div>
     <div class="sres" id="listRes" hidden></div>
     <div id="listBlocks"><div id="listGrid" class="grid"></div></div>
   </div>
@@ -115,19 +121,19 @@
 
 <!-- القائمة الجانبية -->
 <aside id="side" aria-label="القائمة">
-  <div class="side-h"><button class="x" aria-label="إغلاق القائمة" onclick="document.getElementById('scrim').click()">×</button><img src="assets/icons/icon-192.png" alt=""><div><b>عطور الجبالي</b><small>قسم الجملة</small></div></div>
+  <div class="side-h"><button class="x" aria-label="إغلاق القائمة" onclick="document.getElementById('scrim').click()">×</button><img src="assets/icons/icon-192.png" alt=""><div><b data-t="side.title">عطور الجبالي</b><small data-t="side.sub">قسم الجملة</small></div></div>
   <nav>
-    <a href="#" data-nav>الرئيسية</a>
+    <a href="#" data-nav data-t="side.home">الرئيسية</a>
     <span id="sideSecs"></span>
-    <a href="#offSec" id="goOff">العروض والخصومات</a>
+    <a href="#offSec" id="goOff" data-t="side.offers">العروض والخصومات</a>
     <hr>
-    <a id="lnkCall" href="#">اتصال بالمحل</a>
-    <a id="lnkWa" href="#" target="_blank" rel="noopener">واتساب</a>
-    <a id="lnkFb" href="#" target="_blank" rel="noopener">صفحتنا على فيسبوك</a>
-    <a id="lnkMap" href="#" target="_blank" rel="noopener">الموقع على الخريطة</a>
+    <a id="lnkCall" href="#" data-t="side.call">اتصال بالمحل</a>
+    <a id="lnkWa" href="#" target="_blank" rel="noopener" data-t="side.wa">واتساب</a>
+    <a id="lnkFb" href="#" target="_blank" rel="noopener" data-t="side.fb">صفحتنا على فيسبوك</a>
+    <a id="lnkMap" href="#" target="_blank" rel="noopener" data-t="side.map">الموقع على الخريطة</a>
     <p id="sideAddr" class="addr"></p>
-    <button id="installItem" class="inst" hidden>تثبيت التطبيق على الهاتف</button>
-    <p id="iosHint" class="addr" hidden>للتثبيت على الآيفون: اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية».</p>
+    <button id="installItem" class="inst" hidden data-t="side.install" data-keep="1">تثبيت التطبيق على الهاتف</button>
+    <p id="iosHint" class="addr" hidden data-t="side.ios" data-keep="1">للتثبيت على الآيفون: اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية».</p>
   </nav>
 </aside>
 

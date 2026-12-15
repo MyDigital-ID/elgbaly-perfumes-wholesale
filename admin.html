@@ -68,6 +68,29 @@ body:not(.in) #login{display:grid}
 .imgrow input[type=file]{width:100%;font-size:13px;margin-top:2px}
 .btn.sm{padding:6px 12px;font-size:13px;border-radius:8px}
 .mvrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn.wide{display:block;width:100%}
+.crumb{margin-bottom:10px}
+.srow2{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
+.open{flex:1;min-width:0;display:flex;gap:10px;align-items:center;padding:8px;border:1px solid rgba(232,199,101,.28);border-radius:10px;background:#071441;text-align:right;color:inherit;font:inherit}
+.open img,.open .ph{width:56px;height:56px;border-radius:8px;object-fit:cover;flex:none;display:grid;place-items:center;font-size:26px;background:#060f38;color:var(--gold)}
+.open .m{flex:1;min-width:0}.open .m b{font-size:19px;color:var(--gold);display:block}.open .m small{color:var(--mute);font-size:12px}.open em{color:#ff9d8f;font-style:normal}
+.srow2 .mv{display:flex;flex-direction:column;gap:6px;justify-content:center}
+.chips2,.grp2{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.grp2 b{color:var(--gold);margin-left:4px}
+.chip{border:1px solid var(--line);background:transparent;color:var(--ivory);border-radius:16px;padding:6px 12px;font:inherit;font-size:14px}
+.chip.on{background:var(--gold);color:#1a1200;border-color:var(--gold);font-weight:700}
+.chip.add{border-style:dashed;color:var(--gold)}
+.selbar{position:sticky;top:96px;z-index:5;display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:#0a1f55;border:1px solid var(--gold);border-radius:10px;padding:8px;margin-bottom:10px}
+.card.wz{border-color:var(--gold);background:#0b1b4d}
+.arow{position:relative}.arow .open{border:0;background:transparent;padding:0}
+.arow .pick{width:22px;height:22px;accent-color:#e8c765;flex:none}
+.pickrow{cursor:pointer}.pickrow input{width:22px;height:22px;accent-color:#e8c765;flex:none}
+.szrow{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center;margin-bottom:8px}
+.itrow{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;margin-top:8px}
+.itrow .btn{grid-column:auto}
+h3.sh{margin:16px 0 4px;color:var(--gold);font-size:17px}
+details.card summary{cursor:pointer;color:var(--gold);font-size:17px;font-weight:700}
+.rst{border:1px solid var(--line);background:transparent;color:var(--gold);border-radius:8px;padding:0 8px;margin-right:6px}
 </style>
 </head>
 <body>
@@ -76,19 +99,15 @@ body:not(.in) #login{display:grid}
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h1>لوحة التحكم — الجبالي للجملة</h1><button class="btn" id="logoutBtn" style="padding:6px 14px">خروج</button></div>
   <div id="status"></div>
   <nav class="tabs" id="tabs">
-    <button data-t="products" class="on">المنتجات</button>
-    <button data-t="sections">الأقسام</button>
+    <button data-t="site" class="on">الموقع</button>
+    <button data-t="texts">النصوص وبيانات المحل</button>
     <button data-t="offers">العروض</button>
-    <button data-t="sizes">الأحجام والأسعار</button>
-    <button data-t="bulk">تصنيف جماعي</button>
   </nav>
 </header>
 <main>
-  <section id="t-products"></section>
-  <section id="t-sections" hidden></section>
+  <section id="t-site"></section>
+  <section id="t-texts" hidden></section>
   <section id="t-offers" hidden></section>
-  <section id="t-sizes" hidden></section>
-  <section id="t-bulk" hidden></section>
 </main>
 <div id="savebar"><button class="btn fill" id="saveBtn" disabled>حفظ ونشر التغييرات</button></div>
 <div id="scrim"></div>

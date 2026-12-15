@@ -18,9 +18,16 @@ const norm = s => String(s ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩
 const money = n => Number(n).toLocaleString('en-US') + ' ج.م';
 const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400); };
 
-let DB = null, CART = [], replacing = null, editing = null, CUR = { sec: null, tier: null };
-try { CART = JSON.parse(localStorage.getItem('jbw_cart_v2') || '[]'); } catch (e) { CART = []; }
-const saveCart = () => { try { localStorage.setItem('jbw_cart_v2', JSON.stringify(CART)); } catch (e) {} updateBadge(); };
+let DB = null, CART = [], replacing = null, editing = null, CUR = { sec: null, br: null };
+try { CART = JSON.parse(localStorage.getItem('jbw_cart_v3') || '[]'); } catch (e) { CART = []; }
+const saveCart = () => { try { localStorage.setItem('jbw_cart_v3', JSON.stringify(CART)); } catch (e) {} updateBadge(); };
+
+/* ---------- نصوص الموقع (كلها قابلة للتعديل من لوحة التحكم) ---------- */
+const T = k => { const t = DB && DB.settings && DB.settings.texts; return (t && Object.prototype.hasOwnProperty.call(t, k)) ? String(t[k]) : (JB.TD[k] ?? ''); };
+function applyTexts() {
+  $$('[data-t]').forEach(el => { const v = T(el.dataset.t); el.textContent = v; el.hidden = !v; });
+  $$('[data-tp]').forEach(el => { el.placeholder = T(el.dataset.tp); });
+}
 
 /* ---------- الخلفية: غامق / فاتح ---------- */
 function applyTheme(t, save) {
@@ -33,30 +40,27 @@ function applyTheme(t, save) {
 document.addEventListener('click', e => { const b = e.target.closest('.theme [data-th]'); if (b) applyTheme(b.dataset.th, true); });
 applyTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark', false);
 
-/* ---------- الأقسام والجودات ---------- */
+/* ---------- الأقسام والفروع والتصنيفات ---------- */
 const secs = () => DB.settings.sections;
 const secById = id => secs().find(s => s.id === id);
 const visSecs = () => secs().filter(s => !s.hidden);
-const visTiers = () => DB.settings.tiers.filter(t => !t.hidden);
-const tierById = id => DB.settings.tiers.find(t => t.id === id);
-const tierName = id => (tierById(id) || {}).name || '';
-const secIcon = s => ICON[s.id] || ICON.other;
+const brById = (sec, id) => (sec.branches || []).find(b => b.id === id);
+const visBr = sec => (sec.branches || []).filter(b => !b.hidden);
+const visGrp = sec => (sec.groups || []).filter(g => !g.hidden && (g.items || []).some(i => !i.hidden));
 const byId = id => DB.products.find(p => p.id === id);
+const secIcon = s => s.icon ? `<span class="em">${esc(s.icon)}</span>` : (ICON[s.id] || ICON.other);
 const visible = () => DB.products.filter(p => {
   if (p.hidden) return false;
-  if (p.sec) { const s = secById(p.sec); if (!s || s.hidden) return false; }
-  if (p.tier) { const t = tierById(p.tier); if (!t || t.hidden) return false; }
+  const s = secById(p.sec); if (!s || s.hidden) return false;
+  const b = p.br && brById(s, p.br); if (b && b.hidden) return false;
   return true;
 });
-// المنتج غير المصنف يظهر في أقسام العطور (كما كان) ولا يظهر في الأقسام ذات السعر الواحد
-const inSec = (p, sec) => p.sec === sec.id || (p.sec == null && sec.mode !== 'simple');
-const scopeSec = sec => visible().filter(p => inSec(p, sec));
-const listFor = (sec, tier) => scopeSec(sec).filter(p => sec.mode !== 'tiers' || !tier || !p.tier || p.tier === tier);
-const FALLBACK = { mode: 'sizes', sizes: [], name: '', id: '' };
-function secOf(p, ctx) {
-  if (p.sec) return secById(p.sec) || FALLBACK;
-  return ctx || visSecs().find(s => s.mode === 'tiers') || visSecs().find(s => s.mode !== 'simple') || FALLBACK;
-}
+const scopeSec = sec => visible().filter(p => p.sec === sec.id);
+const listFor = (sec, br) => scopeSec(sec).filter(p => !br || p.br === br);
+const othersOf = sec => scopeSec(sec).filter(p => !p.br || !brById(sec, p.br));   // منتجات بلا فرع
+const FALLBACK = { mode: 'sizes', sizes: [], name: '', id: '', branches: [], groups: [] };
+const secOf = p => secById(p.sec) || FALLBACK;
+const keyOf = (p, sec) => { if (!sec.priceByBranch) return 'std'; const b = brById(sec, p.br); return b ? b.id : ((sec.branches || [])[0] || {}).id || 'std'; };
 
 /* ---------- الأحجام والأسعار ---------- */
 const pr0 = v => (v != null && v !== '' && Number(v) > 0) ? Number(v) : null;
@@ -71,13 +75,14 @@ function sizesOf(p, k, sec) {
   }).filter(s => s.on);
 }
 const priceOf = (p, ml, k, sec) => { const s = sizesOf(p, k, sec).find(x => x.ml === ml); return s ? s.price : null; };
-function minPrice(p, k, sec) {
-  const keys = k ? [k] : (sec.mode === 'tiers' ? (p.tier ? [p.tier] : visTiers().map(t => t.id)) : ['std']);
-  const v = keys.flatMap(x => sizesOf(p, x, sec).map(s => s.price)).filter(x => x != null);
+function minPrice(p, sec) {
+  const v = sizesOf(p, keyOf(p, sec), sec).map(s => s.price).filter(x => x != null);
   return v.length ? Math.min(...v) : null;
 }
-const notesHtml = p => (p.notes && String(p.notes).trim() && p.notesShow !== false) ? `<div class="notes"><b>تفاصيل</b><p>${esc(String(p.notes).trim()).replace(/\n/g, '<br>')}</p></div>` : '';
-const dispName = p => /^\d+$/.test(String(p.name)) ? 'عطر رقم ' + p.name : p.name;
+const notesHtml = p => (p.notes && String(p.notes).trim() && p.notesShow !== false) ? `<div class="notes"><b>${esc(T('prod.details'))}</b><p>${esc(String(p.notes).trim()).replace(/\n/g, '<br>')}</p></div>` : '';
+const dispName = p => /^\d+$/.test(String(p.name)) ? (T('prod.num') + ' ' + p.name).trim() : p.name;
+const sfx = () => T('prod.piece') ? ' ' + T('prod.piece') : '';
+const askTxt = () => T('prod.ask');
 
 async function load() {
   try {
@@ -88,6 +93,7 @@ async function load() {
   $('#lnkCall').href = 'tel:+' + s.phone; $('#lnkWa').href = 'https://wa.me/' + s.phone;
   $('#lnkFb').href = s.facebook; $('#lnkMap').href = s.map;
   $('#sideAddr').textContent = s.address + ' — ' + s.phoneDisplay; $('#footAddr').textContent = s.address;
+  applyTexts();
   CART = CART.filter(it => it.t === 'offer' || byId(it.pid)); saveCart();
   route();
 }
@@ -148,26 +154,32 @@ $('#homeBtn').addEventListener('click', e => {
 });
 addEventListener('scroll', setTop, { passive: true });
 
-const frame = (href, img, title, icon, sub) => `<a class="frame" href="${href}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="ph">${icon}</span>`}<span class="ic">${icon}</span><span class="t">${esc(title)}${sub ? `<small>${sub}</small>` : ''}</span><span class="ch">‹</span></a>`;
-const card = (p, k, ctx) => {
-  const sec = secOf(p, ctx), mp = minPrice(p, k, sec);
-  const txt = mp != null ? (sec.mode === 'simple' ? money(mp) : 'يبدأ من ' + money(mp)) + ' للقطعة' : 'السعر عند التأكيد';
-  return `<button class="card" data-id="${p.id}" data-s="${esc(ctx ? ctx.id : '')}" ${k ? `data-k="${esc(k)}"` : ''}><img src="${esc(p.img)}" alt="" loading="lazy" decoding="async"><div class="n">${esc(p.name)}</div><div class="p">${txt}</div></button>`;
-};
+const frame = (href, img, title, icon, sub) => `<a class="frame" href="${href}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="ph">${icon}</span>`}<span class="ic">${icon}</span><span class="t">${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="ch">‹</span></a>`;
+function card(p, szSel) {
+  const sec = secOf(p); let txt;
+  if (sec.mode === 'simple') { const pr = pr0(p.price); txt = pr != null ? money(pr) + sfx() : askTxt(); }
+  else {
+    const sz = sizesOf(p, keyOf(p, sec), sec), one = szSel ? sz.find(x => x.ml === +szSel) : null, mp = minPrice(p, sec);
+    txt = one ? (one.price != null ? `${one.ml} ${T('prod.ml')}: ${money(one.price)}${sfx()}` : askTxt()) : (mp != null ? `${T('prod.from')} ${money(mp)}${sfx()}` : askTxt());
+  }
+  return `<button class="card" data-id="${p.id}" ${szSel ? `data-sz="${szSel}"` : ''}><img src="${esc(p.img)}" alt="" loading="lazy" decoding="async"><div class="n">${esc(p.name)}</div><div class="p">${txt}</div></button>`;
+}
 const hdrHtml = (el, sec) => {
   const on = sec && sec.hdr && sec.showHdr !== false;
   el.hidden = !on; el.innerHTML = on ? `<img src="${esc(sec.hdr)}" alt="${esc(sec.name)}">` : '';
 };
+const noteHtml = (el, sec) => { el.hidden = !(sec && sec.note); el.textContent = sec && sec.note ? sec.note : ''; };
+const brIcon = b => !b.icon || !b.icon.v ? '' : (b.icon.k === 'img' ? `<img class="bimg" src="${esc(b.icon.v)}" alt="">` : `<i class="bem">${esc(b.icon.v)}</i>`);
 
 function renderHome() {
   cfTimers.splice(0).forEach(clearInterval);
   const best = visible().filter(p => p.best).slice(0, 6);
-  $('#bestSec').hidden = !best.length;
-  coverflow($('#cfBest'), best.map(p => ({ img: p.img, cap: esc(p.name), id: p.id })), { auto: 3800, onTap: it => openProduct(byId(it.id), null, null) });
-  const vt = visTiers();
-  $('#tiersStrip').hidden = !vt.length;
-  $('#tiersStrip').innerHTML = vt.map(t => `<span>${esc(t.name)}</span>`).join('<i></i>');
-  $('#catFrames').innerHTML = visSecs().map(s => frame('#s/' + encodeURIComponent(s.id), s.img, s.name, secIcon(s), s.id === 'blends' ? 'عبوات الجبالي' : '')).join('');
+  $('#bestSec').hidden = !best.length || !T('home.best');
+  coverflow($('#cfBest'), best.map(p => ({ img: p.img, cap: esc(p.name), id: p.id })), { auto: 3800, onTap: it => openProduct(byId(it.id)) });
+  const words = T('home.strip').split('|').map(x => x.trim()).filter(Boolean);
+  $('#tiersStrip').hidden = !words.length;
+  $('#tiersStrip').innerHTML = words.map(w => `<span>${esc(w)}</span>`).join('<i></i>');
+  $('#catFrames').innerHTML = visSecs().map(s => frame('#s/' + encodeURIComponent(s.id), s.img, s.name, secIcon(s), s.sub)).join('');
   const offs = (DB.offers || []).filter(o => o.visible);
   $('#offSec').hidden = !offs.length;
   coverflow($('#cfOff'), offs.map(o => ({ img: o.img, cap: `<span>${esc(o.text)}</span>`, o })), { onTap: it => openOffer(it.o) });
@@ -176,56 +188,81 @@ function renderHome() {
 
 function route() {
   if (!DB) return;
-  closeAll(); BACK = null; CUR = { sec: null, tier: null };
+  closeAll(); BACK = null; CUR = { sec: null, br: null };
   const [t, a0, b0] = location.hash.replace(/^#/, '').split('/');
   const a = a0 ? decodeURIComponent(a0) : '', b = b0 ? decodeURIComponent(b0) : '';
-  clearSearch();
+  Object.values(SV).forEach(v => { v.sz = ''; v.gf = {}; });
   const sec = a ? secById(a) : null, usable = sec && !sec.hidden;
-  if (t === 's' && usable && sec.mode === 'tiers') {
-    CUR = { sec, tier: null };
-    show('cat'); $('#catTitle').textContent = sec.name; hdrHtml($('#catHdr'), sec);
-    const vt = visTiers();
-    $('#tierBtns').innerHTML = vt.map(x => `<a class="tbtn" href="#l/${encodeURIComponent(sec.id)}/${encodeURIComponent(x.id)}"><span>${esc(x.name)}</span></a>`).join('');
-    $('#catGrid').innerHTML = vt.length ? '' : '<p class="empty" style="grid-column:1/-1">لا توجد اختيارات متاحة حالياً.</p>';
+  if (t === 's' && usable && visBr(sec).length) {
+    CUR = { sec, br: null };
+    show('cat'); $('#catTitle').textContent = sec.name; hdrHtml($('#catHdr'), sec); noteHtml($('#catNote'), sec);
+    $('#tierBtns').innerHTML = visBr(sec).map(x => `<a class="tbtn ${x.icon && x.icon.v ? 'wi' : ''}" href="#l/${encodeURIComponent(sec.id)}/${encodeURIComponent(x.id)}">${brIcon(x)}<span>${esc(x.name)}</span></a>`).join('');
+    const oth = othersOf(sec);
+    $('#catGrid').innerHTML = oth.length ? `<h3 class="oth">${esc(T('sec.others'))}</h3>` + oth.map(p => card(p)).join('') : '';
     BACK = ''; scrollTo(0, 0);
   } else if (t === 's' && usable) {
-    CUR = { sec, tier: null };
-    show('list'); $('#listTitle').textContent = sec.name; hdrHtml($('#listHdr'), sec);
+    CUR = { sec, br: null };
+    show('list'); $('#listTitle').textContent = sec.name; hdrHtml($('#listHdr'), sec); noteHtml($('#listNote'), sec);
     drawList(sec, null); BACK = ''; scrollTo(0, 0);
-  } else if (t === 'l' && usable && sec.mode === 'tiers' && tierById(b) && !tierById(b).hidden) {
-    CUR = { sec, tier: b };
-    show('list'); $('#listTitle').textContent = sec.name + ' — ' + tierName(b); hdrHtml($('#listHdr'), sec);
+  } else if (t === 'l' && usable && brById(sec, b) && !brById(sec, b).hidden) {
+    CUR = { sec, br: b };
+    show('list'); $('#listTitle').textContent = sec.name + ' — ' + brById(sec, b).name; hdrHtml($('#listHdr'), sec); noteHtml($('#listNote'), sec);
     drawList(sec, b); BACK = '#s/' + encodeURIComponent(sec.id); scrollTo(0, 0);
   } else {
     show('home'); renderHome();
     if (t) scrollTo(0, 0);
   }
-  setTop();
+  clearSearch(); setTop();
 }
-function drawList(sec, tier) {
-  const list = listFor(sec, tier);
-  $('#listGrid').innerHTML = list.length ? list.map(p => card(p, tier, sec)).join('') : '<p class="empty" style="grid-column:1/-1">لا توجد منتجات في هذا القسم حالياً.</p>';
+function drawList(sec, br) {
+  const list = listFor(sec, br);
+  $('#listGrid').innerHTML = list.length ? list.map(p => card(p)).join('') : `<p class="empty" style="grid-column:1/-1">${esc(T('sec.empty'))}</p>`;
 }
 addEventListener('hashchange', route);
 
-/* ---------- البحث (في الرئيسية وداخل كل قسم) ---------- */
+/* ---------- البحث + فلتر الحجم + التصنيفات (في الرئيسية وداخل كل قسم) ---------- */
 const SV = {
-  home: { inp: '#q', res: '#searchRes', blocks: '#homeBlocks', scope: () => visible() },
-  cat: { inp: '#qc', res: '#catRes', blocks: '#catBlocks', scope: () => scopeSec(CUR.sec) },
-  list: { inp: '#ql', res: '#listRes', blocks: '#listBlocks', scope: () => listFor(CUR.sec, CUR.tier) }
+  home: { inp: '#q', res: '#searchRes', blocks: '#homeBlocks', fb: '#fbHome', scope: () => visible(), sz: '', gf: {} },
+  cat: { inp: '#qc', res: '#catRes', blocks: '#catBlocks', fb: '#fbCat', scope: () => CUR.sec ? scopeSec(CUR.sec) : [], sz: '', gf: {} },
+  list: { inp: '#ql', res: '#listRes', blocks: '#listBlocks', fb: '#fbList', scope: () => CUR.sec ? listFor(CUR.sec, CUR.br) : [], sz: '', gf: {} }
 };
+function sizeOpts(list) {
+  const set = new Set();
+  list.forEach(p => { const s = secOf(p); if (s.mode === 'simple') return; sizesOf(p, keyOf(p, s), s).forEach(z => set.add(z.ml)); });
+  return [...set].sort((x, y) => x - y);
+}
+function drawFbar(name) {
+  const v = SV[name], host = $(v.fb), sizes = sizeOpts(v.scope()), sec = name === 'home' ? null : CUR.sec, gs = sec ? visGrp(sec) : [];
+  host.hidden = !sizes.length && !gs.length;
+  host.innerHTML = (sizes.length ? `<label class="szf"><span>${esc(T('sec.size'))}</span><select data-szsel><option value="">${esc(T('sec.allsizes'))}</option>${sizes.map(m => `<option value="${m}" ${String(m) === String(v.sz) ? 'selected' : ''}>${m} ${esc(T('prod.ml'))}</option>`).join('')}</select></label>` : '') +
+    gs.map(g => `<div class="grp" data-g="${esc(g.id)}"><b>${esc(g.name)}</b><button class="gc ${!v.gf[g.id] ? 'on' : ''}" data-gi="">${esc(T('sec.all'))}</button>${g.items.filter(i => !i.hidden).map(i => `<button class="gc ${v.gf[g.id] === i.id ? 'on' : ''}" data-gi="${esc(i.id)}">${esc(i.name)}</button>`).join('')}</div>`).join('');
+}
+const isActive = name => { const v = SV[name]; return !!(norm($(v.inp).value) || v.sz || Object.values(v.gf).some(Boolean)); };
 function searchRender(name) {
   const v = SV[name], q = norm($(v.inp).value), res = $(v.res);
-  if (!q || (name !== 'home' && !CUR.sec)) { res.hidden = true; res.innerHTML = ''; $(v.blocks).hidden = false; return; }
-  const list = v.scope().filter(p => norm(p.name).includes(q) || String(p.id) === q);
+  if (!isActive(name) || (name !== 'home' && !CUR.sec)) { res.hidden = true; res.innerHTML = ''; $(v.blocks).hidden = false; return; }
+  const list = v.scope().filter(p => {
+    if (q && !(norm(p.name).includes(q) || String(p.id) === q)) return false;
+    if (v.sz) { const s = secOf(p); if (s.mode === 'simple' || !sizesOf(p, keyOf(p, s), s).some(z => z.ml === +v.sz)) return false; }
+    for (const gid in v.gf) if (v.gf[gid] && (p.grp || {})[gid] !== v.gf[gid]) return false;
+    return true;
+  });
   $(v.blocks).hidden = true; res.hidden = false;
-  res.innerHTML = list.length ? `<div class="grid">${list.map(p => card(p, name === 'list' ? CUR.tier : null, CUR.sec)).join('')}</div>` : '<p class="empty">لا توجد نتيجة. جرّب رقم العطر أو جزءاً من اسمه.</p>';
+  res.innerHTML = list.length ? `<div class="grid">${list.map(p => card(p, v.sz)).join('')}</div>` : `<p class="empty">${esc(T('sec.nores'))}</p>`;
 }
-function clearSearch() { Object.keys(SV).forEach(n => { $(SV[n].inp).value = ''; searchRender(n); }); }
-Object.keys(SV).forEach(n => { let t; $(SV[n].inp).addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => searchRender(n), 180); }); });
+function clearSearch() { Object.keys(SV).forEach(n => { $(SV[n].inp).value = ''; drawFbar(n); searchRender(n); }); }
+Object.keys(SV).forEach(n => {
+  let t; $(SV[n].inp).addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => searchRender(n), 180); });
+  const fb = $(SV[n].fb);
+  fb.addEventListener('change', e => { if (e.target.matches('[data-szsel]')) { SV[n].sz = e.target.value; searchRender(n); } });
+  fb.addEventListener('click', e => {
+    const b = e.target.closest('.gc'); if (!b) return;
+    SV[n].gf[b.closest('.grp').dataset.g] = b.dataset.gi; drawFbar(n); searchRender(n);
+  });
+});
 document.addEventListener('click', e => {
   const c = e.target.closest('.card');
-  if (c) openProduct(byId(+c.dataset.id), c.dataset.k || null, c.dataset.s ? secById(c.dataset.s) : null);
+  if (c) openProduct(byId(+c.dataset.id), c.dataset.sz ? +c.dataset.sz : null);
 });
 
 /* ---------- النوافذ ---------- */
@@ -241,41 +278,44 @@ $('#goOff').addEventListener('click', e => {
   const go = () => $('#offSec').scrollIntoView({ behavior: 'smooth', block: 'start' });
   if (location.hash && location.hash !== '#') { location.hash = ''; setTimeout(go, 150); } else go();
 });
+const tagsHtml = (p, sec) => {
+  const out = [];
+  if (sec.name) out.push(sec.name);
+  const b = brById(sec, p.br); if (b) out.push(b.name);
+  (sec.groups || []).forEach(g => { const i = (g.items || []).find(x => x.id === (p.grp || {})[g.id]); if (i) out.push(i.name); });
+  return out.map(x => `<span>${esc(x)}</span>`).join('');
+};
 
-/* ---------- المنتج ---------- */
+/* ---------- المنتج (جملة: دستة / نصف / ربع / قطع) ---------- */
 const PCS = [5, 10, 15, 20, 30];
 const piecesOf = pk => pk.t === 'd' ? 12 * pk.n : pk.t === 'h' ? 6 : pk.t === 'q' ? 3 : pk.n;
-const packLabel = pk => pk.t === 'd' ? `${pk.n} دستة (${12 * pk.n} قطعة)` : pk.t === 'h' ? 'نصف دستة (6 قطع)' : pk.t === 'q' ? 'ربع دستة (3 قطع)' : `${pk.n} قطعة`;
-function openProduct(p, key, ctx, pre) {
+const packLabel = pk => pk.t === 'd' ? `${pk.n} ${T('pk.dozen')} (${12 * pk.n} ${T('pk.piece')})` : pk.t === 'h' ? `${T('pk.half')} (${T('pk.half.sub')})` : pk.t === 'q' ? `${T('pk.quarter')} (${T('pk.quarter.sub')})` : `${pk.n} ${T('pk.piece')}`;
+function openProduct(p, selMl, pre) {
   if (!p) return;
-  const sec = secOf(p, ctx), tiered = sec.mode === 'tiers', simple = sec.mode === 'simple';
-  const okT = x => x && tierById(x) && !tierById(x).hidden ? x : null;
-  let k = tiered ? (okT(p.tier) || okT(key) || (visTiers()[0] || {}).id || 'std') : 'std', sel = pre ? pre.ml : null, pack = pre ? { ...pre.pack } : { t: 'd', n: 1 };
-  const withQ = tiered && !p.tier && !okT(key), isEdit = !!pre;
-  const el = $('#pm');
+  const sec = secOf(p), simple = sec.mode === 'simple', k = keyOf(p, sec);
+  let sel = pre ? pre.ml : (selMl || null), pack = pre ? { ...pre.pack } : { t: 'd', n: 1 };
+  const isEdit = !!pre, el = $('#pm');
   const draw = () => {
     const sz = sizesOf(p, k, sec);
     if (!sz.find(s => s.ml === sel)) sel = sz.length ? sz[0].ml : null;
     const cur = sz.find(s => s.ml === sel), pcs = piecesOf(pack), total = cur && cur.price != null ? cur.price * pcs : null;
     const sizeBlock = simple
-      ? `<div class="sum"><span>سعر القطعة</span><span>${cur && cur.price != null ? money(cur.price) : 'السعر عند التأكيد'}</span></div>`
-      : `<div class="lbl">اختر الحجم (السعر للقطعة)</div>
-      <div class="chips">${sz.map(s => `<button class="chip ${s.ml === sel ? 'on' : ''}" data-ml="${s.ml}"><b>${s.ml} مل</b><small>${s.price != null ? money(s.price) : 'السعر عند التأكيد'}</small></button>`).join('')}</div>`;
+      ? `<div class="sum"><span>${esc(T('prod.price'))}</span><span>${cur && cur.price != null ? money(cur.price) : esc(askTxt())}</span></div>`
+      : `<div class="lbl">${esc(T('prod.size'))}</div><div class="chips">${sz.map(s => `<button class="chip ${s.ml === sel ? 'on' : ''}" data-ml="${s.ml}"><b>${s.ml} ${esc(T('prod.ml'))}</b><small>${s.price != null ? money(s.price) : esc(askTxt())}</small></button>`).join('')}</div>`;
     el.innerHTML = `<button class="x" data-x aria-label="إغلاق">×</button>
       <div class="pm-img"><img src="${esc(p.img)}" alt=""></div>
       <h3 class="pm-n">${esc(p.name)}</h3>
-      <div class="tags">${p.sec ? `<span>${esc(sec.name)}</span>` : ''}${tiered && (p.tier || okT(key)) ? `<span>${esc(tierName(k))}</span>` : ''}</div>${notesHtml(p)}` +
-      (withQ ? `<div class="lbl">الجودة</div><div class="chips q3">${visTiers().map(t => `<button class="chip ${t.id === k ? 'on' : ''}" data-k="${esc(t.id)}"><b>${esc(t.name)}</b></button>`).join('')}</div>` : '') +
+      <div class="tags">${tagsHtml(p, sec)}</div>${notesHtml(p)}` +
       (sz.length ? `${sizeBlock}
-      <div class="lbl">الكمية</div>
-      <div class="pk ${pack.t === 'd' ? 'on' : ''}" data-pk="d"><span><b>دستة</b><small>12 قطعة</small></span><div class="qty"><button data-dn="-1" aria-label="أقل">−</button><b>${pack.t === 'd' ? pack.n : 1}</b><button data-dn="1" aria-label="أكثر">+</button></div></div>
-      <div class="pk ${pack.t === 'h' ? 'on' : ''}" data-pk="h"><span><b>نصف دستة</b><small>6 قطع</small></span></div>
-      <div class="pk ${pack.t === 'q' ? 'on' : ''}" data-pk="q"><span><b>ربع دستة</b><small>3 قطع</small></span></div>
-      <div class="lbl">أو عدد قطع فردية</div>
-      <div class="chips pc">${PCS.map(n => `<button class="chip ${pack.t === 'p' && pack.n === n ? 'on' : ''}" data-pc="${n}"><b>${n} قطع</b></button>`).join('')}</div>
-      <div class="sum"><span>${pcs} قطعة</span><span>${total != null ? money(total) : 'السعر عند التأكيد'}</span></div>
-      <button class="cta" data-add>${isEdit ? 'حفظ التعديل' : 'أضف إلى السلة'}</button>`
-      : '<p class="none">' + (withQ ? 'غير متاح بهذه الجودة حالياً.' : 'هذا المنتج غير متاح حالياً.') + '</p>');
+      <div class="lbl">${esc(T('prod.qty'))}</div>
+      <div class="pk ${pack.t === 'd' ? 'on' : ''}" data-pk="d"><span><b>${esc(T('pk.dozen'))}</b><small>${esc(T('pk.dozen.sub'))}</small></span><div class="qty"><button data-dn="-1" aria-label="أقل">−</button><b>${pack.t === 'd' ? pack.n : 1}</b><button data-dn="1" aria-label="أكثر">+</button></div></div>
+      <div class="pk ${pack.t === 'h' ? 'on' : ''}" data-pk="h"><span><b>${esc(T('pk.half'))}</b><small>${esc(T('pk.half.sub'))}</small></span></div>
+      <div class="pk ${pack.t === 'q' ? 'on' : ''}" data-pk="q"><span><b>${esc(T('pk.quarter'))}</b><small>${esc(T('pk.quarter.sub'))}</small></span></div>
+      <div class="lbl">${esc(T('pk.single'))}</div>
+      <div class="chips pc">${PCS.map(n => `<button class="chip ${pack.t === 'p' && pack.n === n ? 'on' : ''}" data-pc="${n}"><b>${n} ${esc(T('pk.pcs'))}</b></button>`).join('')}</div>
+      <div class="sum"><span>${pcs} ${esc(T('pk.piece'))}</span><span>${total != null ? money(total) : esc(askTxt())}</span></div>
+      <button class="cta" data-add>${esc(isEdit ? T('pk.save') : T('prod.add'))}</button>`
+      : `<p class="none">${esc(T('prod.unavail'))}</p>`);
   };
   el.onclick = e => {
     if (e.target.closest('[data-x]')) return closeAll();
@@ -283,20 +323,20 @@ function openProduct(p, key, ctx, pre) {
     if (dn) { pack = { t: 'd', n: Math.max(1, Math.min(99, (pack.t === 'd' ? pack.n : 1) + +dn.dataset.dn)) }; return draw(); }
     const pc = e.target.closest('[data-pc]'); if (pc) { pack = { t: 'p', n: +pc.dataset.pc }; return draw(); }
     const pkr = e.target.closest('[data-pk]'); if (pkr) { const t = pkr.dataset.pk; if (t !== pack.t) pack = t === 'd' ? { t: 'd', n: 1 } : { t, n: 1 }; return draw(); }
-    const kq = e.target.closest('[data-k]'); if (kq) { k = kq.dataset.k; return draw(); }
     const chip = e.target.closest('[data-ml]'); if (chip) { sel = +chip.dataset.ml; return draw(); }
     if (e.target.closest('[data-add]') && sel != null) { addToCart({ pid: p.id, ml: sel, k, s: sec.id, pack: { ...pack } }); closeAll(); }
   };
   draw(); openLayer(el); el.scrollTop = 0;
 }
+
 function openOffer(o) {
   const el = $('#pm');
   const price = (o.price !== undefined && o.price !== null && o.price !== '') ? Number(o.price) : null;
   el.innerHTML = `<button class="x" data-x aria-label="إغلاق">×</button><div class="pm-img"><img src="${esc(o.img)}" alt=""></div>
     <div class="offer-t">${esc(o.text)}</div>
-    <div class="sum"><span>سعر العرض</span><span>${price != null ? money(price) : 'السعر عند التأكيد'}</span></div>
-    <button class="cta" data-addo>إضافة العرض</button>
-    <button class="cta ghost" data-x>رجوع</button>`;
+    <div class="sum"><span>${esc(T('offer.price'))}</span><span>${price != null ? money(price) : esc(askTxt())}</span></div>
+    <button class="cta" data-addo>${esc(T('offer.add'))}</button>
+    <button class="cta ghost" data-x>${esc(T('offer.back'))}</button>`;
   el.onclick = e => {
     if (e.target.closest('[data-addo]')) { addOfferToCart(o); closeAll(); return; }
     if (e.target.closest('[data-x]')) closeAll();
@@ -309,8 +349,50 @@ const GOVS = ['القاهرة', 'الجيزة', 'الإسكندرية', 'الق�
 const isOffer = it => it.t === 'offer';
 const form = { name: '', phone: '', gov: '', addr: '', note: '' };
 let step = 1;
-function updateBadge() { const b = $('#badge'); b.hidden = !CART.length; b.textContent = CART.length; }
+const brName = (s, k) => { const sec = secById(s); const b = sec && brById(sec, k); return b ? b.name : ''; };
+function addOfferToCart(o) {
+  const price = (o.price !== undefined && o.price !== null && o.price !== '') ? Number(o.price) : null;
+  const f = CART.find(i => isOffer(i) && i.oid === o.id);
+  if (f) f.q = Math.min(99, f.q + 1); else CART.push({ t: 'offer', oid: o.id, text: o.text, img: o.img, price, q: 1 });
+  saveCart(); toast(T('cart.offerAdded'));
+}
 function clearReplace() { replacing = null; const c = $('#repChip'); if (c) c.remove(); }
+const cartHead = t => `<button class="x" data-x aria-label="إغلاق">×</button><div class="ch-h">${esc(t)}</div>`;
+const qtyBox = q => `<div class="qty"><button data-q="-1" aria-label="أقل">−</button><b>${q}</b><button data-q="1" aria-label="أكثر">+</button></div>`;
+function drawForm() {
+  $('#cart').innerHTML = cartHead(T('form.title')) +
+    `<label class="fld"><span>${esc(T('form.name'))}</span><input id="fName" autocomplete="name" value="${esc(form.name)}"></label>
+     <label class="fld"><span>${esc(T('form.phone'))}</span><input id="fPhone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(form.phone)}"></label>
+     <label class="fld"><span>${esc(T('form.gov'))}</span><select id="fGov"><option value="" disabled ${form.gov ? '' : 'selected'}>${esc(T('form.govph'))}</option>${GOVS.map(g => `<option ${g === form.gov ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
+     <label class="fld"><span>${esc(T('form.addr'))}</span><textarea id="fAddr" rows="2">${esc(form.addr)}</textarea></label>
+     <label class="fld"><span>${esc(T('form.note'))}</span><textarea id="fNote" rows="3" placeholder="${esc(T('form.noteph'))}">${esc(form.note)}</textarea></label>
+     <button class="cta" data-send>${esc(T('form.send'))}</button>
+     <button class="cta ghost" data-back>${esc(T('form.back'))}</button>`;
+}
+function openCart() { clearReplace(); step = 1; drawCart(); openLayer($('#cart')); $('#cart').scrollTop = 0; }
+$('#cartBtn').addEventListener('click', openCart);
+const FIELD = { fName: 'name', fPhone: 'phone', fGov: 'gov', fAddr: 'addr', fNote: 'note' };
+function finishOrder(msg) {
+  const a = document.createElement('a');
+  a.href = `https://wa.me/${DB.settings.phone}?text=${encodeURIComponent(msg)}`; a.target = '_blank'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  CART = []; saveCart(); form.note = ''; step = 1; closeAll(); toast(T('form.done'));
+}
+function checkForm() {
+  const bad = (m, id) => { toast(m); const el = $('#' + id); if (el) el.focus(); return false; };
+  const phone = norm(form.phone).replace(/\D/g, '');
+  if (form.name.trim().length < 2) return bad(T('form.e1'), 'fName');
+  if (phone.length < 10 || phone.length > 15) return bad(T('form.e2'), 'fPhone');
+  if (!form.gov) return bad(T('form.e3'), 'fGov');
+  if (form.addr.trim().length < 5) return bad(T('form.e4'), 'fAddr');
+  return true;
+}
+const msgBody = (lines, total, unpriced) => {
+  const note = form.note.trim();
+  return `${T('order.head')}\nالاسم: ${form.name.trim()}\nالموبايل: ${form.phone.trim()}\nالمحافظة: ${form.gov}\nالعنوان: ${form.addr.trim()}\n\n${lines.join('\n')}\n\n` +
+    (total ? `${T('cart.total')}: ${money(total)}${unpriced ? ' + أصناف بدون سعر' : ''}\n` : '') + (note ? `ملاحظات: ${note}\n` : '');
+};
+function updateBadge() { const b = $('#badge'); b.hidden = !CART.length; b.textContent = CART.length; }
 function addToCart(item) {
   let at = -1;
   if (replacing) { at = CART.indexOf(replacing); clearReplace(); if (at >= 0) CART.splice(at, 1); }
@@ -318,50 +400,30 @@ function addToCart(item) {
   const f = at < 0 && item.pack.t === 'd' ? CART.find(i => !isOffer(i) && i.pid === item.pid && i.ml === item.ml && i.k === item.k && i.pack.t === 'd') : null;
   if (f) f.pack.n = Math.min(99, f.pack.n + item.pack.n);
   else if (at >= 0) CART.splice(at, 0, item); else CART.push(item);
-  saveCart(); toast('تمت الإضافة إلى السلة');
+  saveCart(); toast(T('cart.added'));
 }
-function addOfferToCart(o) {
-  const price = (o.price !== undefined && o.price !== null && o.price !== '') ? Number(o.price) : null;
-  const f = CART.find(i => isOffer(i) && i.oid === o.id);
-  if (f) f.q = Math.min(99, f.q + 1); else CART.push({ t: 'offer', oid: o.id, text: o.text, img: o.img, price, q: 1 });
-  saveCart(); toast('تمت إضافة العرض إلى السلة');
-}
-const cartHead = t => `<button class="x" data-x aria-label="إغلاق">×</button><div class="ch-h">${t}</div>`;
-const qtyBox = q => `<div class="qty"><button data-q="-1" aria-label="أقل">−</button><b>${q}</b><button data-q="1" aria-label="أكثر">+</button></div>`;
 function drawCart() {
   const c = $('#cart');
-  if (!CART.length) { step = 1; c.innerHTML = cartHead('سلة المشتريات') + '<p class="none">السلة فارغة. اختر منتجاً من الأقسام وأضفه هنا.</p>'; return; }
+  if (!CART.length) { step = 1; c.innerHTML = cartHead(T('cart.title')) + `<p class="none">${esc(T('cart.empty'))}</p>`; return; }
   if (step === 2) return drawForm();
   let total = 0, unpriced = false;
   const rows = CART.map((it, i) => {
     if (isOffer(it)) {
       if (it.price != null) total += it.price * it.q; else unpriced = true;
       return `<div class="row" data-i="${i}"><img src="${esc(it.img)}" alt="">
-        <div class="inf"><b>عرض</b><div class="otx">${esc(it.text)}</div>${qtyBox(it.q)}</div>
-        <div class="sd"><span class="pr">${it.price != null ? money(it.price * it.q) : '—'}</span><button class="mini del" data-del>حذف</button></div></div>`;
+        <div class="inf"><b>${esc(T('cart.offer'))}</b><div class="otx">${esc(it.text)}</div>${qtyBox(it.q)}</div>
+        <div class="sd"><span class="pr">${it.price != null ? money(it.price * it.q) : '—'}</span><button class="mini del" data-del>${esc(T('cart.del'))}</button></div></div>`;
     }
-    const p = byId(it.pid), pr = priceOf(p, it.ml, it.k, secOf(p, secById(it.s))), pcs = piecesOf(it.pack);
+    const p = byId(it.pid), pr = priceOf(p, it.ml, it.k, secById(it.s) || secOf(p)), pcs = piecesOf(it.pack);
     if (pr != null) total += pr * pcs; else unpriced = true;
     return `<div class="row" data-i="${i}"><img src="${esc(p.img)}" alt="">
-      <div class="inf"><b>${esc(p.name)}</b><small>${[it.k !== 'std' ? tierName(it.k) : '', it.ml ? it.ml + ' مل' : ''].filter(Boolean).join(' · ')}</small><div class="pkl">${packLabel(it.pack)}</div></div>
-      <div class="sd"><span class="pr">${pr != null ? money(pr * pcs) : '—'}</span><button class="mini" data-edit>تعديل</button><button class="mini" data-rep>استبدال</button><button class="mini del" data-del>حذف</button></div></div>`;
+      <div class="inf"><b>${esc(p.name)}</b><small>${[it.k !== 'std' ? brName(it.s, it.k) : '', it.ml ? it.ml + ' ' + T('prod.ml') : ''].filter(Boolean).join(' · ')}</small><div class="pkl">${esc(packLabel(it.pack))}</div></div>
+      <div class="sd"><span class="pr">${pr != null ? money(pr * pcs) : '—'}</span><button class="mini" data-edit>${esc(T('cart.edit'))}</button><button class="mini" data-rep>${esc(T('cart.replace'))}</button><button class="mini del" data-del>${esc(T('cart.del'))}</button></div></div>`;
   }).join('');
-  c.innerHTML = cartHead('سلة المشتريات') + rows +
-    `<div class="total"><span>الإجمالي<small>${unpriced ? 'الأصناف بدون سعر يحددها المحل عند التأكيد' : ''}</small></span><span>${total ? money(total) : '—'}</span></div>
-     <button class="cta" data-next>تأكيد الطلب</button>`;
+  c.innerHTML = cartHead(T('cart.title')) + rows +
+    `<div class="total"><span>${esc(T('cart.total'))}<small>${unpriced ? esc(T('cart.unpriced')) : ''}</small></span><span>${total ? money(total) : '—'}</span></div>
+     <button class="cta" data-next>${esc(T('cart.next'))}</button>`;
 }
-function drawForm() {
-  $('#cart').innerHTML = cartHead('بيانات الطلب') +
-    `<label class="fld"><span>الاسم</span><input id="fName" autocomplete="name" value="${esc(form.name)}"></label>
-     <label class="fld"><span>الموبايل</span><input id="fPhone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(form.phone)}"></label>
-     <label class="fld"><span>المحافظة</span><select id="fGov"><option value="" disabled ${form.gov ? '' : 'selected'}>اختر المحافظة</option>${GOVS.map(g => `<option ${g === form.gov ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
-     <label class="fld"><span>العنوان</span><textarea id="fAddr" rows="2">${esc(form.addr)}</textarea></label>
-     <label class="fld"><span>ملاحظات إضافية</span><textarea id="fNote" rows="3" placeholder="ملاحظات حول طريقة التغليف - موعد الاستلام - رقم موبايل إضافي">${esc(form.note)}</textarea></label>
-     <button class="cta" data-send>إرسال الطلب عبر واتساب</button>
-     <button class="cta ghost" data-back>رجوع للسلة</button>`;
-}
-function openCart() { clearReplace(); step = 1; drawCart(); openLayer($('#cart')); $('#cart').scrollTop = 0; }
-$('#cartBtn').addEventListener('click', openCart);
 $('#cart').addEventListener('click', e => {
   if (e.target.closest('[data-x]')) return closeAll();
   if (e.target.closest('[data-next]')) { step = 2; drawCart(); $('#cart').scrollTop = 0; return; }
@@ -373,41 +435,29 @@ $('#cart').addEventListener('click', e => {
     const q = e.target.closest('[data-q]');
     if (q && isOffer(it)) { it.q = Math.max(1, Math.min(99, it.q + +q.dataset.q)); saveCart(); drawCart(); return; }
     if (e.target.closest('[data-del]')) { CART.splice(i, 1); saveCart(); drawCart(); return; }
-    if (e.target.closest('[data-edit]')) { openProduct(byId(it.pid), it.k, secById(it.s), { ml: it.ml, pack: it.pack }); editing = it; return; }
+    if (e.target.closest('[data-edit]')) { openProduct(byId(it.pid), null, { ml: it.ml, pack: it.pack }); editing = it; return; }
     if (e.target.closest('[data-rep]')) {
       replacing = it; closeAll();
-      const b = document.createElement('button'); b.id = 'repChip'; b.className = 'rep-chip'; b.textContent = 'اختر العطر البديل — إلغاء الاستبدال';
+      const b = document.createElement('button'); b.id = 'repChip'; b.className = 'rep-chip'; b.textContent = T('cart.repChip');
       b.onclick = clearReplace; document.body.appendChild(b); return;
     }
   }
 });
-const FIELD = { fName: 'name', fPhone: 'phone', fGov: 'gov', fAddr: 'addr', fNote: 'note' };
 ['input', 'change'].forEach(ev => $('#cart').addEventListener(ev, e => { if (FIELD[e.target.id]) form[FIELD[e.target.id]] = e.target.value; }));
 function sendOrder() {
-  const bad = (m, id) => { toast(m); const el = $('#' + id); if (el) el.focus(); };
-  const phone = norm(form.phone).replace(/\D/g, '');
-  if (form.name.trim().length < 2) return bad('اكتب اسمك', 'fName');
-  if (phone.length < 10 || phone.length > 15) return bad('اكتب رقم موبايل صحيح', 'fPhone');
-  if (!form.gov) return bad('اختر المحافظة', 'fGov');
-  if (form.addr.trim().length < 5) return bad('اكتب العنوان بالتفصيل', 'fAddr');
+  if (!checkForm()) return;
   let total = 0, unpriced = false;
   const lines = CART.map((it, n) => {
     if (isOffer(it)) {
       if (it.price != null) total += it.price * it.q; else unpriced = true;
-      return `${n + 1}) عرض: ${it.text.replace(/\s+/g, ' ')} × ${it.q}` + (it.price != null ? ` = ${money(it.price * it.q)}` : ' (السعر عند التأكيد)');
+      return `${n + 1}) ${T('cart.offer')}: ${it.text.replace(/\s+/g, ' ')} × ${it.q}` + (it.price != null ? ` = ${money(it.price * it.q)}` : ` (${askTxt()})`);
     }
-    const p = byId(it.pid), pr = priceOf(p, it.ml, it.k, secOf(p, secById(it.s))), pcs = piecesOf(it.pack);
+    const p = byId(it.pid), pr = priceOf(p, it.ml, it.k, secById(it.s) || secOf(p)), pcs = piecesOf(it.pack);
     if (pr != null) total += pr * pcs; else unpriced = true;
-    return `${n + 1}) ${dispName(p)}${it.k !== 'std' ? ' (' + tierName(it.k) + ')' : ''}${it.ml ? ' — ' + it.ml + ' مل' : ''} — ${packLabel(it.pack)}` +
-      (pr != null ? ` × ${money(pr)} للقطعة = ${money(pr * pcs)}` : ' (السعر عند التأكيد)');
+    return `${n + 1}) ${dispName(p)}${it.k !== 'std' && brName(it.s, it.k) ? ' (' + brName(it.s, it.k) + ')' : ''}${it.ml ? ' — ' + it.ml + ' ' + T('prod.ml') : ''} — ${packLabel(it.pack)}` +
+      (pr != null ? ` × ${money(pr)} ${T('prod.piece') || ''} = ${money(pr * pcs)}` : ` (${askTxt()})`);
   });
-  const note = form.note.trim();
-  const msg = `طلب جملة جديد من موقع عطور الجبالي للجملة\nالاسم: ${form.name.trim()}\nالموبايل: ${form.phone.trim()}\nالمحافظة: ${form.gov}\nالعنوان: ${form.addr.trim()}\n\n${lines.join('\n')}\n\n` +
-    (total ? `الإجمالي: ${money(total)}${unpriced ? ' + أصناف بدون سعر' : ''}\n` : '') + (note ? `ملاحظات: ${note}\n` : '');
-  const a = document.createElement('a');
-  a.href = `https://wa.me/${DB.settings.phone}?text=${encodeURIComponent(msg)}`; a.target = '_blank'; a.rel = 'noopener';
-  document.body.appendChild(a); a.click(); a.remove();
-  CART = []; saveCart(); form.note = ''; step = 1; closeAll(); toast('تم تجهيز طلبك على واتساب');
+  finishOrder(msgBody(lines, total, unpriced));
 }
 
 /* ---------- تثبيت التطبيق ---------- */
@@ -416,7 +466,6 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; $('#
 $('#installItem').addEventListener('click', async () => { if (!dip) return; try { dip.prompt(); await dip.userChoice; } catch (_) {} dip = null; $('#installItem').hidden = true; });
 if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone) $('#iosHint').hidden = false;
 addEventListener('appinstalled', () => { $('#installItem').hidden = true; });
-
 
 updateBadge();
 load();
