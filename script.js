@@ -287,17 +287,29 @@ const tagsHtml = (p, sec) => {
 };
 
 /* ---------- المنتج (جملة: دستة / نصف / ربع / قطع) ---------- */
-const PCS = [5, 10, 15, 20, 30];
+const packsCfg = () => {
+  const p = (DB.settings && DB.settings.packs) || {};
+  let pcs = Array.isArray(p.pcs) ? p.pcs : [5, 10, 15, 20, 30];
+  pcs = [...new Set(pcs.map(Number).filter(n => n >= 1 && n <= 999))].sort((x, y) => x - y);
+  const c = { dozen: p.dozen !== false, half: p.half !== false, quarter: p.quarter !== false, pcs };
+  if (!c.dozen && !c.half && !c.quarter && !c.pcs.length) c.dozen = true;
+  return c;
+};
+const defPack = () => { const c = packsCfg(); return c.dozen ? { t: 'd', n: 1 } : c.half ? { t: 'h', n: 1 } : c.quarter ? { t: 'q', n: 1 } : { t: 'p', n: c.pcs[0] }; };
+const pcsWord = n => n === 1 ? T('pk.one') : n === 2 ? T('pk.two') : `${n} ${T('pk.piece')}`;
+const pcsBtn = n => n === 1 ? T('pk.one') : n === 2 ? T('pk.two') : `${n} ${T('pk.pcs')}`;
 const piecesOf = pk => pk.t === 'd' ? 12 * pk.n : pk.t === 'h' ? 6 : pk.t === 'q' ? 3 : pk.n;
-const packLabel = pk => pk.t === 'd' ? `${pk.n} ${T('pk.dozen')} (${12 * pk.n} ${T('pk.piece')})` : pk.t === 'h' ? `${T('pk.half')} (${T('pk.half.sub')})` : pk.t === 'q' ? `${T('pk.quarter')} (${T('pk.quarter.sub')})` : `${pk.n} ${T('pk.piece')}`;
+const packLabel = pk => pk.t === 'd' ? `${pk.n} ${T('pk.dozen')} (${12 * pk.n} ${T('pk.piece')})` : pk.t === 'h' ? `${T('pk.half')} (${T('pk.half.sub')})` : pk.t === 'q' ? `${T('pk.quarter')} (${T('pk.quarter.sub')})` : pcsWord(pk.n);
 function openProduct(p, selMl, pre) {
   if (!p) return;
   const sec = secOf(p), simple = sec.mode === 'simple', k = keyOf(p, sec);
-  let sel = pre ? pre.ml : (selMl || null), pack = pre ? { ...pre.pack } : { t: 'd', n: 1 };
+  let sel = pre ? pre.ml : (selMl || null), pack = pre ? { ...pre.pack } : defPack();
   const isEdit = !!pre, el = $('#pm');
   const draw = () => {
     const sz = sizesOf(p, k, sec);
     if (!sz.find(s => s.ml === sel)) sel = sz.length ? sz[0].ml : null;
+    const C = packsCfg(), plist = C.pcs.slice();
+    if (pack.t === 'p' && !plist.includes(pack.n)) { plist.push(pack.n); plist.sort((x, y) => x - y); }
     const cur = sz.find(s => s.ml === sel), pcs = piecesOf(pack), total = cur && cur.price != null ? cur.price * pcs : null;
     const sizeBlock = simple
       ? `<div class="sum"><span>${esc(T('prod.price'))}</span><span>${cur && cur.price != null ? money(cur.price) : esc(askTxt())}</span></div>`
@@ -308,12 +320,12 @@ function openProduct(p, selMl, pre) {
       <div class="tags">${tagsHtml(p, sec)}</div>${notesHtml(p)}` +
       (sz.length ? `${sizeBlock}
       <div class="lbl">${esc(T('prod.qty'))}</div>
-      <div class="pk ${pack.t === 'd' ? 'on' : ''}" data-pk="d"><span><b>${esc(T('pk.dozen'))}</b><small>${esc(T('pk.dozen.sub'))}</small></span><div class="qty"><button data-dn="-1" aria-label="أقل">−</button><b>${pack.t === 'd' ? pack.n : 1}</b><button data-dn="1" aria-label="أكثر">+</button></div></div>
-      <div class="pk ${pack.t === 'h' ? 'on' : ''}" data-pk="h"><span><b>${esc(T('pk.half'))}</b><small>${esc(T('pk.half.sub'))}</small></span></div>
-      <div class="pk ${pack.t === 'q' ? 'on' : ''}" data-pk="q"><span><b>${esc(T('pk.quarter'))}</b><small>${esc(T('pk.quarter.sub'))}</small></span></div>
-      <div class="lbl">${esc(T('pk.single'))}</div>
-      <div class="chips pc">${PCS.map(n => `<button class="chip ${pack.t === 'p' && pack.n === n ? 'on' : ''}" data-pc="${n}"><b>${n} ${esc(T('pk.pcs'))}</b></button>`).join('')}</div>
-      <div class="sum"><span>${pcs} ${esc(T('pk.piece'))}</span><span>${total != null ? money(total) : esc(askTxt())}</span></div>
+      ${C.dozen || pack.t === 'd' ? `<div class="pk ${pack.t === 'd' ? 'on' : ''}" data-pk="d"><span><b>${esc(T('pk.dozen'))}</b><small>${esc(T('pk.dozen.sub'))}</small></span><div class="qty"><button data-dn="-1" aria-label="أقل">−</button><b>${pack.t === 'd' ? pack.n : 1}</b><button data-dn="1" aria-label="أكثر">+</button></div></div>` : ''}
+      ${C.half || pack.t === 'h' ? `<div class="pk ${pack.t === 'h' ? 'on' : ''}" data-pk="h"><span><b>${esc(T('pk.half'))}</b><small>${esc(T('pk.half.sub'))}</small></span></div>` : ''}
+      ${C.quarter || pack.t === 'q' ? `<div class="pk ${pack.t === 'q' ? 'on' : ''}" data-pk="q"><span><b>${esc(T('pk.quarter'))}</b><small>${esc(T('pk.quarter.sub'))}</small></span></div>` : ''}
+      ${plist.length ? `<div class="lbl">${esc(T('pk.single'))}</div>
+      <div class="chips pc">${plist.map(n => `<button class="chip ${pack.t === 'p' && pack.n === n ? 'on' : ''}" data-pc="${n}"><b>${esc(pcsBtn(n))}</b></button>`).join('')}</div>` : ''}
+      <div class="sum"><span>${esc(pcsWord(pcs))}</span><span>${total != null ? money(total) : esc(askTxt())}</span></div>
       <button class="cta" data-add>${esc(isEdit ? T('pk.save') : T('prod.add'))}</button>`
       : `<p class="none">${esc(T('prod.unavail'))}</p>`);
   };

@@ -62,6 +62,9 @@ body:not(.in) #login{display:grid}
 .lbox h2{margin:0 0 6px;font-family:"Tajawal",sans-serif;color:var(--gold);font-size:26px}
 #lerr{color:#ff9d8f;min-height:22px;margin-top:10px;font-size:14px}
 .note{font-size:13px;color:var(--mute);line-height:1.8}
+.pcs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.pchip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:18px;padding:4px 6px 4px 12px;background:rgba(232,199,101,.1)}
+.pchip button{width:26px;height:26px;border-radius:50%;border:1px solid rgba(255,157,143,.6);background:transparent;color:#ff9d8f;font-size:15px;line-height:1;padding:0}
 .card.sub{background:#060f38;margin:10px 0}
 .imgrow{display:flex;gap:10px;align-items:center;margin-top:12px}
 .sthumb{width:72px;height:72px;border-radius:8px;object-fit:cover;flex:none;border:1px solid var(--line);display:grid;place-items:center;font-size:11px;color:var(--mute);text-align:center}
@@ -102,11 +105,13 @@ details.card summary{cursor:pointer;color:var(--gold);font-size:17px;font-weight
     <button data-t="site" class="on">الموقع</button>
     <button data-t="texts">النصوص وبيانات المحل</button>
     <button data-t="offers">العروض</button>
+    <button data-t="packs">الكميات</button>
   </nav>
 </header>
 <main>
   <section id="t-site"></section>
   <section id="t-texts" hidden></section>
+  <section id="t-packs" hidden></section>
   <section id="t-offers" hidden></section>
 </main>
 <div id="savebar"><button class="btn fill" id="saveBtn" disabled>حفظ ونشر التغييرات</button></div>

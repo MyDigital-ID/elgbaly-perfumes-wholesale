@@ -50,6 +50,8 @@ async function loadDB() {
   renderAll();
 }
 async function save() {
+  const ae = document.activeElement; if (ae && ae.blur) ae.blur();
+  await new Promise(r => setTimeout(r, 80));
   if (!DB) return;
   const out = JB.compat(JSON.parse(JSON.stringify(DB)));
   const btn = $('#saveBtn'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
@@ -96,13 +98,57 @@ const mv = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) retur
 const moneyHint = WH ? 'سعر القطعة' : 'السعر';
 
 /* ---------- تبويبات ---------- */
-const TABS = ['site', 'texts', 'offers'];
+const TABS = ['site', 'texts', 'offers', 'packs'];
 $('#tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   [...$('#tabs').children].forEach(x => x.classList.toggle('on', x === b));
   TABS.forEach(t => $('#t-' + t).hidden = t !== b.dataset.t);
 });
-function renderAll() { renderSite(); renderTexts(); renderOffers(); }
+/* ---------- الكميات ---------- */
+const pkWord = n => n === 1 ? 'قطعة واحدة' : n === 2 ? 'قطعتين' : n + ' قطع';
+function packsCfg() {
+  const p = DB.settings.packs || {};
+  const pcs = Array.isArray(p.pcs) ? p.pcs.map(Number).filter(n => n >= 1 && n <= 999) : [5, 10, 15, 20, 30];
+  return { dozen: p.dozen !== false, half: p.half !== false, quarter: p.quarter !== false, pcs: [...new Set(pcs)].sort((x, y) => x - y) };
+}
+function savePacks(c) { DB.settings.packs = { dozen: c.dozen, half: c.half, quarter: c.quarter, pcs: c.pcs }; markDirty(); renderPacks(); }
+const packsEmpty = c => !c.dozen && !c.half && !c.quarter && !c.pcs.length;
+function renderPacks() {
+  const c = packsCfg();
+  $('#t-packs').innerHTML = `<div class="card"><h3>الكميات التي تظهر للعميل</h3>
+    <p class="note">أي كمية تعطّلها أو تحذفها هنا تختفي من نافذة المنتج في الموقع. الإجمالي = سعر القطعة × عدد القطع.</p>
+    <label class="ck"><input type="checkbox" data-pk="dozen" ${c.dozen ? 'checked' : ''}>دستة (12 قطعة) — مع عدّاد لزيادة عدد الدست</label>
+    <label class="ck"><input type="checkbox" data-pk="half" ${c.half ? 'checked' : ''}>نصف دستة (6 قطع)</label>
+    <label class="ck"><input type="checkbox" data-pk="quarter" ${c.quarter ? 'checked' : ''}>ربع دستة (3 قطع)</label></div>
+    <div class="card"><h3>القطع الفردية</h3>
+    <div class="pcs">${c.pcs.length ? c.pcs.map(n => `<span class="pchip">${pkWord(n)}<button data-pdel="${n}" aria-label="حذف">✕</button></span>`).join('') : '<span class="note">لا توجد قطع فردية.</span>'}</div>
+    <label class="f"><span>إضافة عدد قطع جديد</span><div style="display:flex;gap:8px"><input type="number" id="pnew" min="1" max="999" inputmode="numeric" placeholder="مثال: 1 أو 2 أو 3"><button class="btn fill" id="padd" style="white-space:nowrap">إضافة</button></div></label></div>`;
+}
+$('#t-packs').addEventListener('change', e => {
+  const k = e.target.dataset.pk; if (!k) return;
+  const c = packsCfg(); c[k] = e.target.checked;
+  if (packsEmpty(c)) { e.target.checked = true; return toast('لازم تفضل كمية واحدة على الأقل'); }
+  savePacks(c);
+});
+$('#t-packs').addEventListener('click', e => {
+  const c = packsCfg();
+  if (e.target.id === 'padd') {
+    const v = Math.floor(+$('#pnew').value);
+    if (!(v >= 1 && v <= 999)) return toast('اكتب رقم من 1 إلى 999');
+    if (c.pcs.includes(v)) return toast('الرقم ده موجود بالفعل');
+    c.pcs.push(v); c.pcs.sort((x, y) => x - y); return savePacks(c);
+  }
+  const d = e.target.closest('[data-pdel]'); if (!d) return;
+  c.pcs = c.pcs.filter(n => n !== +d.dataset.pdel);
+  if (packsEmpty(c)) return toast('لازم تفضل كمية واحدة على الأقل');
+  savePacks(c);
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (DB && t.matches('input,textarea,select') && !t.matches('[type=search],[type=file],#pnew,#pw') && t.closest('#t-site,#t-texts,#t-offers,#t-packs,#sheet')) markDirty();
+});
+
+function renderAll() { renderSite(); renderTexts(); renderOffers(); renderPacks(); }
 
 /* ---------- نافذة سفلية ---------- */
 const sheet = $('#sheet'), scrim = $('#scrim');
