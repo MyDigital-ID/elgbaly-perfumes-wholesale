@@ -216,21 +216,21 @@
     "id": "bodysplash",
     "name": "بادي سبلاش",
     "mode": "sizes",
-    "hidden": false,
+    "hidden": true,
     "img": "assets/images/42.jpg",
     "hdr": "",
     "showHdr": true,
     "sizes": [
      {
       "ml": 50,
-      "on": true,
+      "on": false,
       "price": {
        "std": null
       }
      },
      {
       "ml": 75,
-      "on": true,
+      "on": false,
       "price": {
        "std": null
       }
@@ -239,21 +239,28 @@
       "ml": 100,
       "on": true,
       "price": {
-       "std": null
+       "std": 50
       }
      },
      {
       "ml": 125,
       "on": true,
       "price": {
-       "std": null
+       "std": 70
       }
      },
      {
       "ml": 200,
       "on": true,
       "price": {
-       "std": null
+       "std": 100
+      }
+     },
+     {
+      "ml": 250,
+      "on": true,
+      "price": {
+       "std": 120
       }
      }
     ],
@@ -424,6 +431,16 @@
    },
    {
     "ml": 200,
+    "on": true,
+    "price": {
+     "original": null,
+     "outlet": null,
+     "copy": null,
+     "std": null
+    }
+   },
+   {
+    "ml": 250,
     "on": true,
     "price": {
      "original": null,
