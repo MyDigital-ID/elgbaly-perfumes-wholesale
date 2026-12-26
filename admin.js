@@ -47,7 +47,7 @@ async function loadDB() {
   const j = await api('/file?path=site-data.json');
   DB = JSON.parse(j.text); JB.migrate(DB);
   status('متصل — التعديلات تُنشر على الموقع عند الحفظ');
-  renderAll();
+  renderAll(); ensureBase();
 }
 async function save() {
   const ae = document.activeElement; if (ae && ae.blur) ae.blur();
@@ -152,8 +152,25 @@ function renderAll() { renderSite(); renderTexts(); renderOffers(); renderPacks(
 
 /* ---------- نافذة سفلية ---------- */
 const sheet = $('#sheet'), scrim = $('#scrim');
-function openSheet(html) { sheet.innerHTML = html; sheet.classList.add('on'); scrim.classList.add('on'); sheet.scrollTop = 0; sheet.onchange = null; sheet.onclick = null; sheet.oninput = null; }
-function closeSheet() { sheet.classList.remove('on'); scrim.classList.remove('on'); renderAll(); }
+let sheetPushed = false, basePushed = false, ignorePop = 0, lastBack = 0;
+function ensureBase() { if (!basePushed) { history.pushState({ adm: 'base' }, ''); basePushed = true; } }
+function openSheet(html) {
+  sheet.innerHTML = '<button type="button" class="x" data-xs aria-label="إغلاق">×</button>' + html;
+  sheet.classList.add('on'); scrim.classList.add('on'); sheet.scrollTop = 0; sheet.onchange = null; sheet.onclick = null; sheet.oninput = null;
+  if (!sheetPushed) { history.pushState({ adm: 'sheet' }, ''); sheetPushed = true; }
+}
+function closeSheetDom() { sheet.classList.remove('on'); scrim.classList.remove('on'); renderAll(); }
+function closeSheet() { closeSheetDom(); if (sheetPushed) { sheetPushed = false; ignorePop++; history.back(); } }
+sheet.addEventListener('click', e => { if (e.target.closest('[data-xs]')) closeSheet(); });
+// زرار رجوع الموبايل: يقفل النافذة المفتوحة، وفي الشاشة الرئيسية يطلب ضغطتين للخروج
+addEventListener('popstate', () => {
+  if (ignorePop > 0) { ignorePop--; return; }
+  if (sheetPushed) { sheetPushed = false; closeSheetDom(); return; }
+  if (!document.body.classList.contains('in')) return;
+  const now = Date.now();
+  if (now - lastBack < 2500) { basePushed = false; history.back(); return; }
+  lastBack = now; toast('اضغط رجوع مرة تانية للخروج من اللوحة'); history.pushState({ adm: 'base' }, '');
+});
 scrim.addEventListener('click', closeSheet);
 
 /* =====================================================================
