@@ -75,8 +75,16 @@ function sizesOf(p, k, sec) {
   }).filter(s => s.on);
 }
 const priceOf = (p, ml, k, sec) => { const s = sizesOf(p, k, sec).find(x => x.ml === ml); return s ? s.price : null; };
+function wholesaleCfgOf(p, ml) {
+  return ml === 0 ? (p.wholesale || {}) : ((((p.over || {})[ml] || {}).wholesale) || {});
+}
+function unitPriceOf(p, ml, k, sec) {
+  const cfg = wholesaleCfgOf(p, ml);
+  if (cfg.dozenPrice != null && cfg.dozenPrice !== '' && Number.isFinite(Number(cfg.dozenPrice))) return Number(cfg.dozenPrice) / 12;
+  return priceOf(p, ml, k, sec);
+}
 function minPrice(p, sec) {
-  const v = sizesOf(p, keyOf(p, sec), sec).map(s => s.price).filter(x => x != null);
+  const k = keyOf(p, sec), v = sizesOf(p, k, sec).map(s => unitPriceOf(p, s.ml, k, sec)).filter(x => x != null);
   return v.length ? Math.min(...v) : null;
 }
 const notesHtml = p => (p.notes && String(p.notes).trim() && p.notesShow !== false) ? `<div class="notes"><b>${esc(T('prod.details'))}</b><p>${esc(String(p.notes).trim()).replace(/\n/g, '<br>')}</p></div>` : '';
@@ -157,10 +165,11 @@ addEventListener('scroll', setTop, { passive: true });
 const frame = (href, img, title, icon, sub) => `<a class="frame" href="${href}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="ph">${icon}</span>`}<span class="ic">${icon}</span><span class="t">${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="ch">‹</span></a>`;
 function card(p, szSel) {
   const sec = secOf(p); let txt;
-  if (sec.mode === 'simple') { const pr = pr0(p.price); txt = pr != null ? money(pr) + sfx() : askTxt(); }
+  if (sec.mode === 'simple') { const pr = unitPriceOf(p, 0, keyOf(p, sec), sec); txt = pr != null ? money(pr) + sfx() : askTxt(); }
   else {
     const sz = sizesOf(p, keyOf(p, sec), sec), one = szSel ? sz.find(x => x.ml === +szSel) : null, mp = minPrice(p, sec);
-    txt = one ? (one.price != null ? `${one.ml} ${T('prod.ml')}: ${money(one.price)}${sfx()}` : askTxt()) : (mp != null ? `${T('prod.from')} ${money(mp)}${sfx()}` : askTxt());
+    const op = one ? unitPriceOf(p, one.ml, keyOf(p, sec), sec) : null;
+    txt = one ? (op != null ? `${one.ml} ${T('prod.ml')}: ${money(op)}${sfx()}` : askTxt()) : (mp != null ? `${T('prod.from')} ${money(mp)}${sfx()}` : askTxt());
   }
   return `<button class="card" data-id="${p.id}" ${szSel ? `data-sz="${szSel}"` : ''}><img src="${esc(p.img)}" alt="" loading="lazy" decoding="async"><div class="n">${esc(p.name)}</div><div class="p">${txt}</div></button>`;
 }
@@ -299,6 +308,20 @@ const defPack = () => { const c = packsCfg(); return c.dozen ? { t: 'd', n: 1 } 
 const pcsWord = n => n === 1 ? T('pk.one') : n === 2 ? T('pk.two') : `${n} ${T('pk.piece')}`;
 const pcsBtn = n => n === 1 ? T('pk.one') : n === 2 ? T('pk.two') : `${n} ${T('pk.pcs')}`;
 const piecesOf = pk => pk.t === 'd' ? 12 * pk.n : pk.t === 'h' ? 6 : pk.t === 'q' ? 3 : pk.n;
+function packPrice(p, ml, k, sec, pack) {
+  const cfg = wholesaleCfgOf(p, ml);
+  const unit = unitPriceOf(p, ml, k, sec);
+  const dozen = cfg.dozenPrice != null && cfg.dozenPrice !== '' ? Number(cfg.dozenPrice) : (unit != null ? unit * 12 : null);
+  if (dozen == null || !Number.isFinite(dozen)) return null;
+  let total;
+  if (pack.t === 'd') total = dozen * pack.n;
+  else if (pack.t === 'h') total = (dozen / 2) * (1 + Math.max(0, Number(cfg.halfPct) || 0) / 100);
+  else if (pack.t === 'q') total = (dozen / 4) * (1 + Math.max(0, Number(cfg.quarterPct) || 0) / 100);
+  else total = (dozen / 12) * pack.n * (1 + Math.max(0, Number(cfg.piecePct) || 0) / 100);
+  const minDozens = Number(cfg.discountMinDozens) || 0, discountPct = Math.max(0, Math.min(100, Number(cfg.discountPct) || 0));
+  if (pack.t === 'd' && minDozens >= 2 && pack.n >= minDozens && discountPct > 0) total *= 1 - discountPct / 100;
+  return Math.round((total + Number.EPSILON) * 100) / 100;
+}
 const packLabel = pk => pk.t === 'd' ? `${pk.n} ${T('pk.dozen')} (${12 * pk.n} ${T('pk.piece')})` : pk.t === 'h' ? `${T('pk.half')} (${T('pk.half.sub')})` : pk.t === 'q' ? `${T('pk.quarter')} (${T('pk.quarter.sub')})` : pcsWord(pk.n);
 function openProduct(p, selMl, pre) {
   if (!p) return;
@@ -310,10 +333,10 @@ function openProduct(p, selMl, pre) {
     if (!sz.find(s => s.ml === sel)) sel = sz.length ? sz[0].ml : null;
     const C = packsCfg(), plist = C.pcs.slice();
     if (pack.t === 'p' && !plist.includes(pack.n)) { plist.push(pack.n); plist.sort((x, y) => x - y); }
-    const cur = sz.find(s => s.ml === sel), pcs = piecesOf(pack), total = cur && cur.price != null ? cur.price * pcs : null;
+    const cur = sz.find(s => s.ml === sel), pcs = piecesOf(pack), total = cur ? packPrice(p, sel, k, sec, pack) : null;
     const sizeBlock = simple
-      ? `<div class="sum"><span>${esc(T('prod.price'))}</span><span>${cur && cur.price != null ? money(cur.price) : esc(askTxt())}</span></div>`
-      : `<div class="lbl">${esc(T('prod.size'))}</div><div class="chips">${sz.map(s => `<button class="chip ${s.ml === sel ? 'on' : ''}" data-ml="${s.ml}"><b>${s.ml} ${esc(T('prod.ml'))}</b><small>${s.price != null ? money(s.price) : esc(askTxt())}</small></button>`).join('')}</div>`;
+      ? `<div class="sum"><span>${esc(T('prod.price'))}</span><span>${cur && unitPriceOf(p, cur.ml, k, sec) != null ? money(unitPriceOf(p, cur.ml, k, sec)) : esc(askTxt())}</span></div>`
+      : `<div class="lbl">${esc(T('prod.size'))}</div><div class="chips">${sz.map(s => `<button class="chip ${s.ml === sel ? 'on' : ''}" data-ml="${s.ml}"><b>${s.ml} ${esc(T('prod.ml'))}</b><small>${unitPriceOf(p, s.ml, k, sec) != null ? money(unitPriceOf(p, s.ml, k, sec)) : esc(askTxt())}</small></button>`).join('')}</div>`;
     el.innerHTML = `<button class="x" data-x aria-label="إغلاق">×</button>
       <div class="pm-img"><img src="${esc(p.img)}" alt=""></div>
       <h3 class="pm-n">${esc(p.name)}</h3>
@@ -426,11 +449,11 @@ function drawCart() {
         <div class="inf"><b>${esc(T('cart.offer'))}</b><div class="otx">${esc(it.text)}</div>${qtyBox(it.q)}</div>
         <div class="sd"><span class="pr">${it.price != null ? money(it.price * it.q) : '—'}</span><button class="mini del" data-del>${esc(T('cart.del'))}</button></div></div>`;
     }
-    const p = byId(it.pid), pr = priceOf(p, it.ml, it.k, secById(it.s) || secOf(p)), pcs = piecesOf(it.pack);
-    if (pr != null) total += pr * pcs; else unpriced = true;
+    const p = byId(it.pid), pr = packPrice(p, it.ml, it.k, secById(it.s) || secOf(p), it.pack);
+    if (pr != null) total += pr; else unpriced = true;
     return `<div class="row" data-i="${i}"><img src="${esc(p.img)}" alt="">
       <div class="inf"><b>${esc(p.name)}</b><small>${[it.k !== 'std' ? brName(it.s, it.k) : '', it.ml ? it.ml + ' ' + T('prod.ml') : ''].filter(Boolean).join(' · ')}</small><div class="pkl">${esc(packLabel(it.pack))}</div></div>
-      <div class="sd"><span class="pr">${pr != null ? money(pr * pcs) : '—'}</span><button class="mini" data-edit>${esc(T('cart.edit'))}</button><button class="mini" data-rep>${esc(T('cart.replace'))}</button><button class="mini del" data-del>${esc(T('cart.del'))}</button></div></div>`;
+      <div class="sd"><span class="pr">${pr != null ? money(pr) : '—'}</span><button class="mini" data-edit>${esc(T('cart.edit'))}</button><button class="mini" data-rep>${esc(T('cart.replace'))}</button><button class="mini del" data-del>${esc(T('cart.del'))}</button></div></div>`;
   }).join('');
   c.innerHTML = cartHead(T('cart.title')) + rows +
     `<div class="total"><span>${esc(T('cart.total'))}<small>${unpriced ? esc(T('cart.unpriced')) : ''}</small></span><span>${total ? money(total) : '—'}</span></div>
@@ -464,10 +487,10 @@ function sendOrder() {
       if (it.price != null) total += it.price * it.q; else unpriced = true;
       return `${n + 1}) ${T('cart.offer')}: ${it.text.replace(/\s+/g, ' ')} × ${it.q}` + (it.price != null ? ` = ${money(it.price * it.q)}` : ` (${askTxt()})`);
     }
-    const p = byId(it.pid), pr = priceOf(p, it.ml, it.k, secById(it.s) || secOf(p)), pcs = piecesOf(it.pack);
-    if (pr != null) total += pr * pcs; else unpriced = true;
+    const p = byId(it.pid), pr = packPrice(p, it.ml, it.k, secById(it.s) || secOf(p), it.pack);
+    if (pr != null) total += pr; else unpriced = true;
     return `${n + 1}) ${dispName(p)}${it.k !== 'std' && brName(it.s, it.k) ? ' (' + brName(it.s, it.k) + ')' : ''}${it.ml ? ' — ' + it.ml + ' ' + T('prod.ml') : ''} — ${packLabel(it.pack)}` +
-      (pr != null ? ` × ${money(pr)} ${T('prod.piece') || ''} = ${money(pr * pcs)}` : ` (${askTxt()})`);
+      (pr != null ? ` = ${money(pr)}` : ` (${askTxt()})`);
   });
   finishOrder(msgBody(lines, total, unpriced));
 }

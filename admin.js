@@ -47,7 +47,7 @@ async function loadDB() {
   const j = await api('/file?path=site-data.json');
   DB = JSON.parse(j.text); JB.migrate(DB);
   status('متصل — التعديلات تُنشر على الموقع عند الحفظ');
-  renderAll(); ensureBase();
+  renderAll();
 }
 async function save() {
   const ae = document.activeElement; if (ae && ae.blur) ae.blur();
@@ -116,7 +116,7 @@ const packsEmpty = c => !c.dozen && !c.half && !c.quarter && !c.pcs.length;
 function renderPacks() {
   const c = packsCfg();
   $('#t-packs').innerHTML = `<div class="card"><h3>الكميات التي تظهر للعميل</h3>
-    <p class="note">أي كمية تعطّلها أو تحذفها هنا تختفي من نافذة المنتج في الموقع. الإجمالي = سعر القطعة × عدد القطع.</p>
+    <p class="note">أي كمية تعطّلها أو تحذفها هنا تختفي من نافذة المنتج في الموقع. سعر الدستة هو الأساس، وتُضبط نسب الزيادة وخصم الكميات لكل منتج على حدة.</p>
     <label class="ck"><input type="checkbox" data-pk="dozen" ${c.dozen ? 'checked' : ''}>دستة (12 قطعة) — مع عدّاد لزيادة عدد الدست</label>
     <label class="ck"><input type="checkbox" data-pk="half" ${c.half ? 'checked' : ''}>نصف دستة (6 قطع)</label>
     <label class="ck"><input type="checkbox" data-pk="quarter" ${c.quarter ? 'checked' : ''}>ربع دستة (3 قطع)</label></div>
@@ -152,25 +152,8 @@ function renderAll() { renderSite(); renderTexts(); renderOffers(); renderPacks(
 
 /* ---------- نافذة سفلية ---------- */
 const sheet = $('#sheet'), scrim = $('#scrim');
-let sheetPushed = false, basePushed = false, ignorePop = 0, lastBack = 0;
-function ensureBase() { if (!basePushed) { history.pushState({ adm: 'base' }, ''); basePushed = true; } }
-function openSheet(html) {
-  sheet.innerHTML = '<button type="button" class="x" data-xs aria-label="إغلاق">×</button>' + html;
-  sheet.classList.add('on'); scrim.classList.add('on'); sheet.scrollTop = 0; sheet.onchange = null; sheet.onclick = null; sheet.oninput = null;
-  if (!sheetPushed) { history.pushState({ adm: 'sheet' }, ''); sheetPushed = true; }
-}
-function closeSheetDom() { sheet.classList.remove('on'); scrim.classList.remove('on'); renderAll(); }
-function closeSheet() { closeSheetDom(); if (sheetPushed) { sheetPushed = false; ignorePop++; history.back(); } }
-sheet.addEventListener('click', e => { if (e.target.closest('[data-xs]')) closeSheet(); });
-// زرار رجوع الموبايل: يقفل النافذة المفتوحة، وفي الشاشة الرئيسية يطلب ضغطتين للخروج
-addEventListener('popstate', () => {
-  if (ignorePop > 0) { ignorePop--; return; }
-  if (sheetPushed) { sheetPushed = false; closeSheetDom(); return; }
-  if (!document.body.classList.contains('in')) return;
-  const now = Date.now();
-  if (now - lastBack < 2500) { basePushed = false; history.back(); return; }
-  lastBack = now; toast('اضغط رجوع مرة تانية للخروج من اللوحة'); history.pushState({ adm: 'base' }, '');
-});
+function openSheet(html) { sheet.innerHTML = html; sheet.classList.add('on'); scrim.classList.add('on'); sheet.scrollTop = 0; sheet.onchange = null; sheet.onclick = null; sheet.oninput = null; }
+function closeSheet() { sheet.classList.remove('on'); scrim.classList.remove('on'); renderAll(); }
 scrim.addEventListener('click', closeSheet);
 
 /* =====================================================================
@@ -296,7 +279,7 @@ function sectionSettings(sec) {
   const draw = () => {
     const top = sheet.scrollTop, keys = sec.priceByBranch ? (sec.branches || []).map(b => [b.id, b.name]) : [['std', moneyHint]];
     const sizes = sec.mode === 'simple' ? '<p class="note">هذا القسم بسعر واحد لكل منتج، والسعر تكتبه عند إضافة المنتج.</p>' :
-      `<h3 class="sh">الأحجام والأسعار الافتراضية للقسم</h3><p class="note">${WH ? 'الأسعار سعر القطعة. ' : ''}الحجم اللي تشيل علامته مبيظهرش للعميل خالص. وأي سعر تكتبه هنا يسري على كل منتجات القسم، وتقدر تغيّره لمنتج معين من صفحته.</p>
+      `<h3 class="sh">الأحجام والأسعار الافتراضية للقسم</h3><p class="note">${WH ? 'الأسعار القديمة هنا سعر القطعة وتُستخدم كقيمة افتراضية فقط عند عدم تحديد سعر دستة خاص بالمنتج. ' : ''}الحجم اللي تشيل علامته مبيظهرش للعميل خالص. تقدر تحدد سعر الدستة ونسب الزيادة لكل منتج من صفحة تعديل المنتج.</p>
       ${(sec.branches || []).length ? `<label class="ck"><input type="checkbox" data-pbb ${sec.priceByBranch ? 'checked' : ''}>الأسعار تختلف حسب الفرع (مثل أوريجينال وأوتلت)</label>` : ''}` +
       (sec.sizes || []).map(z => `<div class="card sub"><label class="ck" style="margin:0 0 6px"><input type="checkbox" data-on="${z.ml}" ${z.on ? 'checked' : ''}>${z.ml} مل</label><div class="pgrid">${keys.map(([k, t]) => `<label><small>${esc(t)}</small><input type="number" inputmode="decimal" min="0" data-dp="${z.ml}:${esc(k)}" placeholder="سعر" value="${z.price && z.price[k] != null ? z.price[k] : ''}"></label>`).join('')}</div><button class="btn red sm" data-dsz="${z.ml}" style="margin-top:8px">حذف هذا الحجم</button></div>`).join('') +
       `<div class="bar"><input type="number" min="1" inputmode="numeric" id="newml" placeholder="حجم جديد بالمل"><button class="btn" data-addsz>إضافة حجم</button></div>`;
@@ -544,12 +527,33 @@ function editProduct(p, preset, after) {
     const top = sheet.scrollTop, sec = secById(p.sec) || secs()[0], k = keyFor(sec, p);
     if (!secById(p.sec)) p.sec = sec.id;
     const brs = sec.branches || [];
+    const oldUnitFor = ml => {
+      if (sec.mode === 'simple') return p.price != null && p.price !== '' ? Number(p.price) : null;
+      const z = (sec.sizes || []).find(x => String(x.ml) === String(ml));
+      const o = (p.over || {})[ml] || {};
+      const v = o.price && o.price[k] != null ? o.price[k] : (z && z.price ? z.price[k] : null);
+      return v != null && v !== '' ? Number(v) : null;
+    };
+    const wholesaleFields = (ml, oldUnit) => {
+      const o = ml === 0 ? (p.wholesale || {}) : (((p.over || {})[ml] || {}).wholesale || {});
+      const dozen = o.dozenPrice != null ? o.dozenPrice : (oldUnit != null ? oldUnit * 12 : '');
+      const val = key => o[key] != null ? o[key] : '';
+      return `<div class="card sub" style="margin:8px 0">
+        ${ml ? `<b>${ml} مل</b>` : '<b>تسعير المنتج</b>'}
+        <label class="f"><span>سعر الدستة (ج.م) — السعر الأساسي</span><input type="number" min="0" step="0.01" inputmode="decimal" data-wd="${ml}" value="${dozen}" placeholder="${oldUnit != null ? 'الحالي للقطعة ' + oldUnit + ' — الدستة ' + (oldUnit * 12) : 'اكتب سعر الدستة'}"></label>
+        <label class="f"><span>زيادة نصف الدستة (%) — اختياري</span><input type="number" min="0" max="500" step="0.1" inputmode="decimal" data-wpct="${ml}:halfPct" value="${val('halfPct')}" placeholder="اتركها فارغة بدون زيادة"></label>
+        <label class="f"><span>زيادة ربع الدستة (%) — اختياري</span><input type="number" min="0" max="500" step="0.1" inputmode="decimal" data-wpct="${ml}:quarterPct" value="${val('quarterPct')}" placeholder="اتركها فارغة بدون زيادة"></label>
+        <label class="f"><span>زيادة البيع بالقطعة (%) — اختياري</span><input type="number" min="0" max="500" step="0.1" inputmode="decimal" data-wpct="${ml}:piecePct" value="${val('piecePct')}" placeholder="اتركها فارغة بدون زيادة"></label>
+        <label class="f"><span>خصم عند شراء عدد دستات (اختياري)</span><input type="number" min="2" max="999" step="1" inputmode="numeric" data-wmin="${ml}" value="${val('discountMinDozens')}" placeholder="مثلاً 5 دستات"></label>
+        <label class="f"><span>نسبة خصم الدستات (%)</span><input type="number" min="0" max="100" step="0.1" inputmode="decimal" data-wdisc="${ml}" value="${val('discountPct')}" placeholder="مثلاً 10"></label>
+      </div>`;
+    };
     let pricing;
-    if (sec.mode === 'simple') pricing = `<label class="f"><span>${esc(moneyHint)} (ج.م)</span><input type="number" id="pprice" min="0" inputmode="decimal" value="${p.price != null && p.price !== '' ? p.price : ''}" placeholder="فارغ = السعر عند التأكيد"></label>`;
-    else pricing = `<p class="note" style="margin:0 0 8px">أزل العلامة لإخفاء الحجم نهائياً عن العميل. اترك السعر فارغاً لاستخدام السعر الافتراضي للقسم${sec.priceByBranch && brs.length ? ' (والسعر هنا خاص بفرع «' + esc((brById(sec, p.br) || brs[0]).name) + '»)' : ''}.</p>` +
+    if (sec.mode === 'simple') pricing = wholesaleFields(0, oldUnitFor(0));
+    else pricing = `<p class="note" style="margin:0 0 8px">حدد سعر الدستة لكل منتج وحجم بشكل مستقل. نسب الزيادة اختيارية، واترك أي نسبة فارغة إذا لم ترغب في تطبيقها.</p>` +
       ((sec.sizes || []).map(z => {
-        const o = p.over[z.ml] || {}, on = o.on != null ? o.on : z.on, ov = o.price && o.price[k] != null ? o.price[k] : '', dv = z.price && z.price[k] != null ? z.price[k] : null;
-        return `<div class="szrow"><label class="ck" style="margin:0"><input type="checkbox" data-on="${z.ml}" ${on ? 'checked' : ''}>${z.ml} مل</label><input type="number" inputmode="decimal" min="0" data-pr="${z.ml}" placeholder="${dv != null ? 'الافتراضي ' + dv : esc(moneyHint)}" value="${ov}"></div>`;
+        const o = p.over[z.ml] || {}, on = o.on != null ? o.on : z.on;
+        return `<div class="card sub"><label class="ck" style="margin:0 0 6px"><input type="checkbox" data-on="${z.ml}" ${on ? 'checked' : ''}>إتاحة حجم ${z.ml} مل</label>${wholesaleFields(z.ml, oldUnitFor(z.ml))}</div>`;
       }).join('') || '<p class="note">لا توجد أحجام لهذا القسم. أضفها من ⚙ إعدادات القسم.</p>');
     openSheet(`<h2>${isNew ? 'إضافة منتج جديد' : 'تعديل منتج رقم ' + p.id}</h2>
       ${p.img ? `<img class="thumb" id="pthumb" src="${esc(imgSrc(p.img))}" alt="">` : '<img class="thumb" id="pthumb" alt="" hidden>'}
@@ -562,7 +566,7 @@ function editProduct(p, preset, after) {
       <label class="f"><span>الفرع</span><select id="pbr"><option value="">${brs.length ? 'بدون فرع' : 'لا توجد فروع في هذا القسم'}</option>${brs.map(b => `<option value="${esc(b.id)}" ${b.id === p.br ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}<option value="__new">+ إنشاء فرع جديد…</option></select></label>
       ${newBr ? `<div class="bar"><input type="text" id="nbname" placeholder="اسم الفرع الجديد"><button class="btn fill sm" id="nbadd">إضافة الفرع</button></div>` : ''}
       ${(sec.groups || []).map(g => `<label class="f"><span>${esc(g.name)}</span><select data-pg="${esc(g.id)}"><option value="">بدون</option>${g.items.map(i => `<option value="${esc(i.id)}" ${(p.grp || {})[g.id] === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></label>`).join('')}
-      <h3 class="sh">${sec.mode === 'simple' ? (WH ? 'سعر القطعة' : 'السعر') : 'الأحجام والأسعار' + (WH ? ' (سعر القطعة)' : '')}</h3>${pricing}
+      <h3 class="sh">${sec.mode === 'simple' ? 'تسعير المنتج' : 'الأحجام وتسعير كل حجم'}</h3>${pricing}
       <label class="ck"><input type="checkbox" id="pbest" ${p.best ? 'checked' : ''}>من الأكثر مبيعاً (6 كحد أقصى)</label>
       <label class="ck"><input type="checkbox" id="phid" ${p.hidden ? 'checked' : ''}>إخفاء هذا المنتج من الموقع</label>
       <button class="btn fill wide" id="pdone" style="margin-top:14px">${isNew ? 'إضافة المنتج' : 'تم'}</button>
@@ -577,7 +581,22 @@ function editProduct(p, preset, after) {
       else if (t.id === 'psec') { p.sec = t.value; p.grp = {}; p.br = ((secById(p.sec).branches || [])[0] || {}).id || null; newBr = false; draw(); }
       else if (t.id === 'pbr') { if (t.value === '__new') { newBr = true; draw(); } else { p.br = t.value || null; newBr = false; draw(); } }
       else if (t.dataset.pg) { if (t.value) p.grp[t.dataset.pg] = t.value; else delete p.grp[t.dataset.pg]; }
-      else if (t.id === 'pprice') { if (t.value === '') delete p.price; else p.price = Math.max(0, +t.value); }
+      else if (t.dataset.wd != null) {
+        const ml = +t.dataset.wd, cfg = ml === 0 ? (p.wholesale = p.wholesale || {}) : ((p.over[ml] = p.over[ml] || {}).wholesale = (p.over[ml].wholesale || {}));
+        if (t.value === '') delete cfg.dozenPrice; else cfg.dozenPrice = Math.max(0, +t.value);
+      }
+      else if (t.dataset.wpct) {
+        const [ml, field] = t.dataset.wpct.split(':'), cfg = +ml === 0 ? (p.wholesale = p.wholesale || {}) : ((p.over[ml] = p.over[ml] || {}).wholesale = (p.over[ml].wholesale || {}));
+        if (t.value === '') delete cfg[field]; else cfg[field] = Math.max(0, Math.min(500, +t.value));
+      }
+      else if (t.dataset.wmin != null) {
+        const ml = +t.dataset.wmin, cfg = ml === 0 ? (p.wholesale = p.wholesale || {}) : ((p.over[ml] = p.over[ml] || {}).wholesale = (p.over[ml].wholesale || {}));
+        if (t.value === '') delete cfg.discountMinDozens; else cfg.discountMinDozens = Math.max(2, Math.floor(+t.value));
+      }
+      else if (t.dataset.wdisc != null) {
+        const ml = +t.dataset.wdisc, cfg = ml === 0 ? (p.wholesale = p.wholesale || {}) : ((p.over[ml] = p.over[ml] || {}).wholesale = (p.over[ml].wholesale || {}));
+        if (t.value === '') delete cfg.discountPct; else cfg.discountPct = Math.max(0, Math.min(100, +t.value));
+      }
       else if (t.id === 'phid') p.hidden = t.checked;
       else if (t.id === 'pbest') { if (t.checked && DB.products.filter(x => x.best && x.id !== p.id).length >= 6) { t.checked = false; toast('الحد الأقصى 6 منتجات في الأكثر مبيعاً. أزل واحداً أولاً.'); } else p.best = t.checked; }
       else if (t.dataset.on) { const ml = t.dataset.on, z = sec.sizes.find(x => String(x.ml) === ml), o = p.over[ml] = p.over[ml] || {}; if (t.checked === z.on) delete o.on; else o.on = t.checked; if (!Object.keys(o).length) delete p.over[ml]; }
