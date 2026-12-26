@@ -216,7 +216,7 @@
     "id": "bodysplash",
     "name": "بادي سبلاش",
     "mode": "sizes",
-    "hidden": true,
+    "hidden": false,
     "img": "assets/images/42.jpg",
     "hdr": "",
     "showHdr": true,
@@ -465,6 +465,19 @@
   "texts": {
    "home.strip": "أوريجينال اصلي |أوتلت| ماستر بوكس|كوبي",
    "prod.from": "سعر القطعة "
+  },
+  "packs": {
+   "dozen": true,
+   "half": true,
+   "quarter": true,
+   "pcs": [
+    1,
+    5,
+    10,
+    15,
+    20,
+    30
+   ]
   }
  },
  "products": [
