@@ -3698,6 +3698,9 @@
     "200": {
      "price": {
       "std": 80
+     },
+     "wholesale": {
+      "piecePct": 10
      }
     }
    },
