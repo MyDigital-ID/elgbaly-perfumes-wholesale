@@ -98,7 +98,7 @@ const mv = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) retur
 const moneyHint = WH ? 'سعر القطعة' : 'السعر';
 
 /* ---------- تبويبات ---------- */
-const TABS = ['site', 'texts', 'offers', 'packs'];
+const TABS = ['site', 'texts', 'offers', 'packs', 'adj'];
 $('#tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   [...$('#tabs').children].forEach(x => x.classList.toggle('on', x === b));
@@ -148,7 +148,55 @@ document.addEventListener('input', e => {
   if (DB && t.matches('input,textarea,select') && !t.matches('[type=search],[type=file],#pnew,#pw') && t.closest('#t-site,#t-texts,#t-offers,#t-packs,#sheet')) markDirty();
 });
 
-function renderAll() { renderSite(); renderTexts(); renderOffers(); renderPacks(); }
+/* ---------- تعديل الأسعار ---------- */
+const ADJ = [['d', 'سعر الدستة'], ['h', 'نصف دستة'], ['q', 'ربع دستة'], ['p', 'القطعة']];
+let adjSec = 'all', adjPid = null;
+const adjList = () => DB.settings.priceAdj || [];
+const prodById = id => DB.products.find(p => p.id === id);
+const prodTitle = p => (/^\d+$/.test(String(p.name)) ? 'صنف ' + p.name : p.name) + ' — ' + ((secById(p.sec) || {}).name || '');
+const adjRule = () => adjList().find(r => adjPid != null ? r.pid === adjPid : (r.pid == null && r.sec === adjSec));
+function renderAdj() {
+  if (adjPid != null && !prodById(adjPid)) adjPid = null;
+  const r = adjRule() || {}, L = adjList().filter(x => x.pid == null ? (x.sec === 'all' || secById(x.sec)) : prodById(x.pid));
+  const target = x => x.pid != null ? prodTitle(prodById(x.pid)) : x.sec === 'all' ? 'كل الأقسام' : 'كل أصناف ' + secById(x.sec).name;
+  const txt = x => ADJ.filter(([f]) => x[f] != null).map(([f, n]) => `${n}: ${x[f] === 0 ? 'بدون تعديل' : (x[f] > 0 ? 'زيادة ' : 'خصم ') + Math.abs(x[f]) + '%'}`).join('<br>');
+  $('#t-adj').innerHTML = `<div class="card"><h3>تعديل الأسعار</h3>
+    <label class="f"><span>القسم</span><select id="asec"><option value="all">كل الأقسام</option>${secs().map(s => `<option value="${esc(s.id)}" ${s.id === adjSec ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
+    <label class="f"><span>الصنف</span><input type="search" id="afind" placeholder="ابحث برقم أو اسم الصنف"></label>
+    <div id="ares"></div>
+    <p><b>التعديل على: ${esc(adjPid != null ? prodTitle(prodById(adjPid)) : 'الكل')}</b>${adjPid != null ? ' <button class="btn" id="aall">الكل</button>' : ''}</p>
+    ${ADJ.map(([f, n]) => `<label class="f"><span>${n}</span><div style="display:flex;gap:8px;align-items:center"><select data-asign="${f}" style="width:auto"><option value="1">زيادة</option><option value="-1" ${r[f] < 0 ? 'selected' : ''}>خصم</option></select><input type="text" inputmode="decimal" data-aval="${f}" value="${r[f] != null ? Math.abs(r[f]) : ''}" placeholder="بدون" style="flex:1;min-width:0"><b>%</b></div></label>`).join('')}
+    <p class="note">الخانة الفاضية لا تغيّر شيئًا. اكتب 0 لاستثناء صنف من تعديل القسم. بعد التطبيق اضغط «حفظ ونشر التغييرات».</p>
+    <button class="btn fill" id="aok" style="width:100%">تطبيق</button></div>
+    <div class="card"><h3>التعديلات الحالية</h3>${L.length ? L.map(x => `<div class="card sub" style="margin:8px 0"><b>${esc(target(x))}</b><p>${txt(x)}</p><button class="btn" data-aedit="${adjList().indexOf(x)}">تعديل</button> <button class="btn" data-adel="${adjList().indexOf(x)}">إلغاء</button></div>`).join('') : '<p class="note">لا توجد تعديلات.</p>'}</div>`;
+}
+$('#t-adj').addEventListener('change', e => { if (e.target.id === 'asec') { adjSec = e.target.value; adjPid = null; renderAdj(); } });
+$('#t-adj').addEventListener('input', e => {
+  if (e.target.id !== 'afind') return;
+  const q = AR(e.target.value).trim().toLowerCase();
+  const found = q ? DB.products.filter(p => (adjSec === 'all' || p.sec === adjSec) && AR(p.name).toLowerCase().includes(q)).sort((a, b) => (AR(b.name) === q) - (AR(a.name) === q)).slice(0, 8) : [];
+  $('#ares').innerHTML = found.map(p => `<button class="btn" data-apick="${p.id}" style="display:flex;gap:8px;align-items:center;width:100%;margin:4px 0"><img src="${esc(imgSrc(p.img))}" alt="" style="width:40px;height:40px;object-fit:cover">${esc(prodTitle(p))}</button>`).join('') || (q ? '<p class="note">لا يوجد صنف بهذا الاسم.</p>' : '');
+});
+$('#t-adj').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.apick) { adjPid = DB.products.find(p => String(p.id) === b.dataset.apick).id; return renderAdj(); }
+  if (b.id === 'aall') { adjPid = null; return renderAdj(); }
+  if (b.dataset.aedit) { const x = adjList()[+b.dataset.aedit]; adjPid = x.pid ?? null; adjSec = x.pid != null ? prodById(x.pid).sec : x.sec; renderAdj(); return $('#t-adj').scrollIntoView(); }
+  if (b.dataset.adel) { DB.settings.priceAdj.splice(+b.dataset.adel, 1); markDirty(); return renderAdj(); }
+  if (b.id !== 'aok') return;
+  const rule = adjPid != null ? { pid: adjPid } : { sec: adjSec };
+  for (const [f, n] of ADJ) {
+    const raw = AR($(`[data-aval="${f}"]`).value).replace(/[٫,]/g, '.').replace('%', '').trim();
+    if (raw === '') continue;
+    const v = Number(raw), sign = Number($(`[data-asign="${f}"]`).value);
+    if (!(v >= 0 && v <= (sign < 0 ? 100 : 500))) return toast('راجع نسبة ' + n);
+    rule[f] = v * sign || 0;
+  }
+  if (!ADJ.some(([f]) => rule[f] != null)) return toast('اكتب نسبة واحدة على الأقل');
+  const old = adjRule(), L = adjList().filter(x => x !== old);
+  L.push(rule); DB.settings.priceAdj = L; markDirty(); renderAdj(); toast('تم التطبيق، اضغط حفظ ونشر');
+});
+function renderAll() { renderSite(); renderTexts(); renderOffers(); renderPacks(); renderAdj(); }
 
 /* ---------- نافذة سفلية ---------- */
 const sheet = $('#sheet'), scrim = $('#scrim');

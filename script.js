@@ -78,7 +78,19 @@ const priceOf = (p, ml, k, sec) => { const s = sizesOf(p, k, sec).find(x => x.ml
 function wholesaleCfgOf(p, ml) {
   return ml === 0 ? (p.wholesale || {}) : ((((p.over || {})[ml] || {}).wholesale) || {});
 }
+// تعديل الأسعار: الأخص يكسب (الصنف ثم القسم ثم كل الأقسام) لكل خانة على حدة
+function adjOf(p, f) {
+  const L = (DB.settings && DB.settings.priceAdj) || [], sid = secOf(p).id;
+  for (const r of [L.find(x => x.pid === p.id), L.find(x => x.pid == null && x.sec === sid), L.find(x => x.pid == null && x.sec === 'all')])
+    if (r && r[f] != null) return Number(r[f]);
+  return null;
+}
+const adjMul = pct => 1 + Math.max(-100, Number(pct) || 0) / 100;
 function unitPriceOf(p, ml, k, sec) {
+  const u = baseUnitOf(p, ml, k, sec);
+  return u == null ? null : Math.round(u * adjMul(adjOf(p, 'd')) * 100) / 100;
+}
+function baseUnitOf(p, ml, k, sec) {
   const cfg = wholesaleCfgOf(p, ml);
   if (cfg.dozenPrice != null && cfg.dozenPrice !== '' && Number.isFinite(Number(cfg.dozenPrice))) return Number(cfg.dozenPrice) / 12;
   return priceOf(p, ml, k, sec);
@@ -310,14 +322,15 @@ const pcsBtn = n => n === 1 ? T('pk.one') : n === 2 ? T('pk.two') : `${n} ${T('p
 const piecesOf = pk => pk.t === 'd' ? 12 * pk.n : pk.t === 'h' ? 6 : pk.t === 'q' ? 3 : pk.n;
 function packPrice(p, ml, k, sec, pack) {
   const cfg = wholesaleCfgOf(p, ml);
-  const unit = unitPriceOf(p, ml, k, sec);
+  const unit = baseUnitOf(p, ml, k, sec);
   const dozen = cfg.dozenPrice != null && cfg.dozenPrice !== '' ? Number(cfg.dozenPrice) : (unit != null ? unit * 12 : null);
   if (dozen == null || !Number.isFinite(dozen)) return null;
   let total;
-  if (pack.t === 'd') total = dozen * pack.n;
-  else if (pack.t === 'h') total = (dozen / 2) * (1 + Math.max(0, Number(cfg.halfPct) || 0) / 100);
-  else if (pack.t === 'q') total = (dozen / 4) * (1 + Math.max(0, Number(cfg.quarterPct) || 0) / 100);
-  else total = (dozen / 12) * pack.n * (1 + Math.max(0, Number(cfg.piecePct) || 0) / 100);
+  const pct = (f, old) => adjMul(adjOf(p, f) ?? Math.max(0, Number(old) || 0));
+  if (pack.t === 'd') total = dozen * pack.n * adjMul(adjOf(p, 'd'));
+  else if (pack.t === 'h') total = (dozen / 2) * pct('h', cfg.halfPct);
+  else if (pack.t === 'q') total = (dozen / 4) * pct('q', cfg.quarterPct);
+  else total = (dozen / 12) * pack.n * pct('p', cfg.piecePct);
   const minDozens = Number(cfg.discountMinDozens) || 0, discountPct = Math.max(0, Math.min(100, Number(cfg.discountPct) || 0));
   if (pack.t === 'd' && minDozens >= 2 && pack.n >= minDozens && discountPct > 0) total *= 1 - discountPct / 100;
   return Math.round((total + Number.EPSILON) * 100) / 100;
